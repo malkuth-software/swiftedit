@@ -176,7 +176,7 @@ void verify_diagnostics_and_rules() {
           "Stepping to a rule selects its extent");
     std::vector<hl::StyleRun> runs{};
     (*editor).style_runs(hl::ByteRange{hl::ByteOffset{rule[0].value}, hl::ByteOffset{rule[0].value + 6U}}, runs);
-    check(runs.size() == 1U && runs[0].syntax == hl::TokenKind::type_selector &&
+    check(runs.size() == 1U && runs[0].syntax == hl::TokenKind::tag &&
               runs[0].decorations.has(hl::DecorationKind::rule_match),
           "A rule's style runs carry the rule decoration over the syntax");
 
@@ -201,14 +201,14 @@ void verify_styled_runs() {
     gf::TextBox &text = *(*editor).text_control();
     const swiftedit::StylePalette &palette = swiftedit::default_style_palette();
     std::vector<gf::StyledTextRun> runs{};
-    // ":root" is a pseudo selector; "button" (line 2) a type selector.
+    // ":root" is a selector; "button" (line 2) a type selector (a tag).
     text.styled_runs(gf::Utf8Range{gf::Utf8Offset(0U), gf::Utf8Offset(5U)}, runs);
-    const std::size_t pseudo = static_cast<std::size_t>(hl::TokenKind::pseudo_selector);
+    const std::size_t pseudo = static_cast<std::size_t>(hl::TokenKind::selector);
     check(!runs.empty() && runs[0].style.foreground == palette.syntax[pseudo],
           "Syntax colours reach the text box as styled runs");
     const std::size_t button = std::string_view(sheet).find("button");
     text.styled_runs(gf::Utf8Range{gf::Utf8Offset(button), gf::Utf8Offset(button + 6U)}, runs);
-    const std::size_t type = static_cast<std::size_t>(hl::TokenKind::type_selector);
+    const std::size_t type = static_cast<std::size_t>(hl::TokenKind::tag);
     check(runs.size() == 1U && runs[0].style.foreground == palette.syntax[type], "A type selector's colour");
 
     // Search matches get a ground, and the current match a stronger one.

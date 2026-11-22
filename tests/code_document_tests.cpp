@@ -1,7 +1,6 @@
 // The code editor's model without a window: edit discovery, layers that
 // follow edits, search, navigation, style runs and overview markers.
 #include "highlight/code_document.hpp"
-#include "highlight/css_language.hpp"
 #include "highlight/language.hpp"
 #include <array>
 #include <iostream>
@@ -45,7 +44,7 @@ void edit_tests() {
 }
 
 void update_tests() {
-    hl::CodeDocument document(hl::css_theme_sheet_language());
+    hl::CodeDocument document(hl::language_named("css"));
     check(document.has_outline(), "A CSS document has an outline");
     const std::string first = "a { b: c; }\nd { e: f; }\n";
     document.reset(first);
@@ -86,7 +85,7 @@ void update_tests() {
 }
 
 void search_tests() {
-    hl::CodeDocument document(hl::css_theme_sheet_language());
+    hl::CodeDocument document(hl::language_named("css"));
     document.reset("Color: red; color: blue; COLOR");
     check(document.search("color", true) == 1U, "A case-sensitive search");
     check(document.search("color", false) == 3U, "ASCII letters fold without match case");
@@ -122,7 +121,7 @@ void search_tests() {
 }
 
 void marker_tests() {
-    hl::CodeDocument document(hl::css_theme_sheet_language());
+    hl::CodeDocument document(hl::language_named("css"));
     document.reset("a { b: c; }\n\nd { e: f; }\n");
     const std::array<hl::SourceDiagnostic, 2U> diagnostics{
         hl::SourceDiagnostic{hl::SourcePosition{3U, 5U}, hl::DiagnosticSeverity::warning},

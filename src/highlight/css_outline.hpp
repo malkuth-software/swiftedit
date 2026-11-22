@@ -6,8 +6,12 @@
 // The theme editor uses it to turn what the theme compiler reports (a rule
 // or a diagnostic at a line and column) into byte ranges to highlight, and
 // to answer "which rule is the caret in". It is rebuilt from the
-// highlighter's tokens whenever the text changes; building reuses the
-// outline's storage.
+// highlighter's tokens whenever the text changes; building lexes the whole
+// text (the highlighter keeps no tokens) and reuses the outline's storage.
+//
+// It reads stxlib::syntax's CSS kinds: property and variable (a custom
+// property) name a declaration, directive starts an at-rule, keyword in a
+// value is !important, and the punctuation { } ; : shapes the rules.
 #include "decorations.hpp"
 #include "highlighter.hpp"
 #include <optional>

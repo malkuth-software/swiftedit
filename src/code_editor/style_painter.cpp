@@ -16,21 +16,29 @@ StylePalette make_default_palette() noexcept {
     const gf::Color property = gf::Color::rgba(0x1d, 0x5e, 0x2f);
     const gf::Color function = gf::Color::rgba(0x7a, 0x4b, 0x00);
     const gf::Color invalid = gf::Color::rgba(0xa4, 0x16, 0x1a);
+    // stxlib::syntax's kinds, in its enumeration's order. Plain text,
+    // identifiers, operators and punctuation keep the text's own colour.
     palette.syntax[static_cast<std::size_t>(hl::TokenKind::comment)].set(comment);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::documentation)].set(comment);
     palette.syntax[static_cast<std::size_t>(hl::TokenKind::string)].set(string);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::character)].set(string);
     palette.syntax[static_cast<std::size_t>(hl::TokenKind::number)].set(number);
-    palette.syntax[static_cast<std::size_t>(hl::TokenKind::color)].set(number);
     palette.syntax[static_cast<std::size_t>(hl::TokenKind::keyword)].set(keyword);
-    palette.syntax[static_cast<std::size_t>(hl::TokenKind::at_rule)].set(keyword);
-    palette.syntax[static_cast<std::size_t>(hl::TokenKind::important)].set(keyword);
-    palette.syntax[static_cast<std::size_t>(hl::TokenKind::type_selector)].set(selector);
-    palette.syntax[static_cast<std::size_t>(hl::TokenKind::identity_selector)].set(selector);
-    palette.syntax[static_cast<std::size_t>(hl::TokenKind::class_selector)].set(selector);
-    palette.syntax[static_cast<std::size_t>(hl::TokenKind::pseudo_selector)].set(selector);
-    palette.syntax[static_cast<std::size_t>(hl::TokenKind::property)].set(property);
-    palette.syntax[static_cast<std::size_t>(hl::TokenKind::custom_property)].set(property);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::control)].set(keyword);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::type)].set(selector);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::constant)].set(keyword);
     palette.syntax[static_cast<std::size_t>(hl::TokenKind::function)].set(function);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::macro)].set(function);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::directive)].set(keyword);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::attribute)].set(property);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::property)].set(property);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::label)].set(property);
     palette.syntax[static_cast<std::size_t>(hl::TokenKind::invalid)].set(invalid);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::regex)].set(string);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::variable)].set(property);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::tag)].set(selector);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::selector)].set(selector);
+    palette.syntax[static_cast<std::size_t>(hl::TokenKind::color)].set(number);
     palette.rule_ground = gf::Color::rgba(0xe3, 0xee, 0xfa);
     palette.rule_focus_ground = gf::Color::rgba(0xc8, 0xdc, 0xf4);
     palette.search_ground = gf::Color::rgba(0xfb, 0xee, 0xb8);

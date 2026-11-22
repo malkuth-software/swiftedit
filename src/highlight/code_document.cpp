@@ -29,12 +29,6 @@ bool equal_at(std::string_view text, std::size_t at, std::string_view needle, bo
     return true;
 }
 
-bool css_family(const Language &language) noexcept {
-    const std::string_view name = language.name();
-    const bool result = name == "css" || name == "css-inline";
-    return result;
-}
-
 } // namespace
 
 TextEdit edit_between(std::string_view before, std::string_view after) noexcept {
@@ -63,12 +57,12 @@ TextEdit edit_between(std::string_view before, std::string_view after) noexcept 
 }
 
 CodeDocument::CodeDocument(const Language &language) : highlighter_(language) {
-    outlined_ = css_family(language);
+    outlined_ = language.outlined();
 }
 
 void CodeDocument::set_language(const Language &language) {
     highlighter_.set_language(language, text_);
-    outlined_ = css_family(language);
+    outlined_ = language.outlined();
     rebuild_outline();
 }
 
@@ -200,7 +194,7 @@ void CodeDocument::style_runs(ByteRange window, std::vector<StyleRun> &runs) {
     const std::size_t size = text_.size();
     const ByteRange clamped{ByteOffset{std::min(window.start.value, size)},
                             ByteOffset{std::min(std::max(window.start.value, window.end.value), size)}};
-    highlighter_.tokens_in(clamped, tokens_);
+    highlighter_.tokens_in(text_, clamped, tokens_);
     const std::array<const DecorationLayer *, 4U> layers{&rules_, &diagnostics_, &matches_, &current_};
     composer_.compose(clamped, tokens_, layers, runs);
 }

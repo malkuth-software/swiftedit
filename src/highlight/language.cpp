@@ -1,14 +1,78 @@
 #include "language.hpp"
-#include "css_language.hpp"
-#include "xml_language.hpp"
 #include <array>
 
 namespace swiftedit::highlight {
 namespace {
+namespace sx = stxlib::syntax;
 
-const PlainLanguage &plain_language() noexcept {
-    static const PlainLanguage language{};
-    return language;
+// SwiftEdit's five, then STXlib's languages but plain and CSS.
+constexpr std::size_t registry_size = 5U + sx::language_count - 2U;
+static_assert(registry_size == 22U, "languages() and language_pointers() list every language");
+
+stxlib::View<char> view_of(std::string_view text) noexcept {
+    const stxlib::View<char> result(text.data(), text.size());
+    return result;
+}
+
+std::string_view string_of(stxlib::TextView text) noexcept {
+    const std::string_view result(text.data(), text.count());
+    return result;
+}
+
+// The registry's language for an STXlib language other than plain and CSS,
+// under STXlib's own names (they are static strings).
+Language syntax_language(sx::Language syntax) noexcept {
+    return Language(string_of(sx::language_name(syntax)), string_of(sx::language_display_name(syntax)), syntax,
+                    false);
+}
+
+const std::array<Language, registry_size> &languages() noexcept {
+    // Built on first use, so the order of static initialization across files
+    // never matters. STXlib's languages follow its enumeration's order.
+    static const std::array<Language, registry_size> registry{
+        Language("plain", "Plain text", sx::Language::plain, false),
+        Language("css", "CSS (theme sheet)", sx::Language::css, true),
+        Language("form", "Form document (XML)", sx::Language::xml, false),
+        Language("control", "Composite control (XML)", sx::Language::xml, false),
+        Language("css-inline", "CSS (inline style)", sx::Language::css, true),
+        syntax_language(sx::Language::c),
+        syntax_language(sx::Language::cpp),
+        syntax_language(sx::Language::csharp),
+        syntax_language(sx::Language::java),
+        syntax_language(sx::Language::javascript),
+        syntax_language(sx::Language::typescript),
+        syntax_language(sx::Language::go),
+        syntax_language(sx::Language::rust),
+        syntax_language(sx::Language::swift),
+        syntax_language(sx::Language::kotlin),
+        syntax_language(sx::Language::python),
+        syntax_language(sx::Language::sql),
+        syntax_language(sx::Language::lua),
+        syntax_language(sx::Language::json),
+        syntax_language(sx::Language::shell),
+        syntax_language(sx::Language::xml),
+        syntax_language(sx::Language::html)};
+    return registry;
+}
+
+const std::array<const Language *, registry_size> &language_pointers() noexcept {
+    static const std::array<const Language *, registry_size> pointers{
+        &languages()[0],  &languages()[1],  &languages()[2],  &languages()[3],  &languages()[4],  &languages()[5],
+        &languages()[6],  &languages()[7],  &languages()[8],  &languages()[9],  &languages()[10], &languages()[11],
+        &languages()[12], &languages()[13], &languages()[14], &languages()[15], &languages()[16], &languages()[17],
+        &languages()[18], &languages()[19], &languages()[20], &languages()[21]};
+    return pointers;
+}
+
+// The registry's language for an STXlib language: the one under that
+// language's own name.
+const Language &language_for_syntax(sx::Language syntax) noexcept {
+    const std::string_view name = string_of(sx::language_name(syntax));
+    for (const Language &language : languages()) {
+        if (language.name() == name)
+            return language;
+    }
+    return languages()[0];
 }
 
 bool ends_with_ignoring_ascii_case(std::string_view text, std::string_view suffix) noexcept {
@@ -27,36 +91,28 @@ bool ends_with_ignoring_ascii_case(std::string_view text, std::string_view suffi
 
 } // namespace
 
-LexState PlainLanguage::lex_line(std::string_view, LexState entry, std::vector<LineToken> &) const {
-    return entry;
-}
-
 std::span<const Language *const> registered_languages() noexcept {
-    // Built on first use from the languages' own static objects, so the order
-    // of static initialization across files never matters.
-    static const std::array<const Language *, 5U> languages{
-        &plain_language(), &css_theme_sheet_language(), &xml_form_document_language(),
-        &xml_control_document_language(), &css_inline_style_language()};
-    const std::span<const Language *const> result(languages.data(), languages.size());
+    const std::array<const Language *, registry_size> &pointers = language_pointers();
+    const std::span<const Language *const> result(pointers.data(), pointers.size());
     return result;
 }
 
 const Language &language_named(std::string_view name) noexcept {
-    for (const Language *language : registered_languages()) {
-        if ((*language).name() == name)
-            return *language;
+    for (const Language &language : languages()) {
+        if (language.name() == name)
+            return language;
     }
-    return plain_language();
+    const sx::Language syntax = sx::language_named(view_of(name));
+    return language_for_syntax(syntax);
 }
 
 const Language &language_for_file_name(std::string_view file_name) noexcept {
-    if (ends_with_ignoring_ascii_case(file_name, ".css"))
-        return css_theme_sheet_language();
     if (ends_with_ignoring_ascii_case(file_name, ".form"))
-        return xml_form_document_language();
+        return languages()[2];
     if (ends_with_ignoring_ascii_case(file_name, ".control"))
-        return xml_control_document_language();
-    return plain_language();
+        return languages()[3];
+    const sx::Language syntax = sx::language_for_file_name(view_of(file_name));
+    return language_for_syntax(syntax);
 }
 
 } // namespace swiftedit::highlight

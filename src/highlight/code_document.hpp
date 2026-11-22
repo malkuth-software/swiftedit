@@ -67,7 +67,8 @@ public:
 
     [[nodiscard]] std::string_view text() const noexcept { return text_; }
     [[nodiscard]] const DocumentHighlighter &highlighter() const noexcept { return highlighter_; }
-    // Empty unless the language is of the CSS family (css, form, css-inline).
+    // Empty unless the language is outlined (Language::outlined: css,
+    // css-inline).
     [[nodiscard]] const CssOutline &outline() const noexcept { return outline_; }
     [[nodiscard]] bool has_outline() const noexcept { return outlined_; }
 

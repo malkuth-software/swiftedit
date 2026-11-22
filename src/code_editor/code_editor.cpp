@@ -350,7 +350,7 @@ void CodeEditor::refresh_status() {
     if (!status_)
         return;
     const hl::ByteOffset at = caret();
-    std::string line = line_column_text(document_.highlighter().position_of(at));
+    std::string line = line_column_text(document_.highlighter().position_of(document_.text(), at));
     std::optional<std::size_t> under{};
     for (const hl::Decoration &decoration : document_.diagnostics().items()) {
         const bool holds = decoration.range.contains(at) || decoration.range.end == at;

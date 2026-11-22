@@ -30,7 +30,7 @@ void CssOutline::build(std::string_view text, const DocumentHighlighter &highlig
     declarations_.clear();
     open_.clear();
     const ByteRange everything{ByteOffset{}, ByteOffset{text.size()}};
-    highlighter.tokens_in(everything, tokens_);
+    highlighter.tokens_in(text, everything, tokens_);
     const OutlineRuleKind selector_kind = OutlineRuleKind::style_rule;
 
     Phase phase = Phase::idle;
@@ -116,7 +116,7 @@ void CssOutline::build(std::string_view text, const DocumentHighlighter &highlig
         }
         switch (phase) {
         case Phase::idle:
-            if (token.kind == TokenKind::property || token.kind == TokenKind::custom_property) {
+            if (token.kind == TokenKind::property || token.kind == TokenKind::variable) {
                 pending = OutlineDeclaration{};
                 pending.name = token.range;
                 pending.value = ByteRange{token.range.end, token.range.end};
@@ -126,7 +126,7 @@ void CssOutline::build(std::string_view text, const DocumentHighlighter &highlig
                 phase = Phase::declaration_name;
             } else {
                 prelude = token.range;
-                prelude_kind = token.kind == TokenKind::at_rule ? OutlineRuleKind::at_rule : selector_kind;
+                prelude_kind = token.kind == TokenKind::directive ? OutlineRuleKind::at_rule : selector_kind;
                 phase = Phase::prelude;
             }
             break;
@@ -142,7 +142,8 @@ void CssOutline::build(std::string_view text, const DocumentHighlighter &highlig
                 value_started = true;
             }
             pending.value.end = token.range.end;
-            if (token.kind == TokenKind::important)
+            // In a value, stxlib::syntax's CSS reports only !important as a keyword.
+            if (token.kind == TokenKind::keyword)
                 pending.important = true;
             break;
         }
@@ -217,8 +218,8 @@ void append_diagnostic_decorations(std::string_view text, const DocumentHighligh
         const ByteOffset offset = highlighter.offset_at(text, diagnostic.position, unit);
         const LineIndex line = highlighter.line_at(offset);
         const ByteOffset line_start = highlighter.line_start(line);
-        const ByteOffset line_end = highlighter.line_end(line);
-        const Token token = highlighter.token_at(offset);
+        const ByteOffset line_end = highlighter.line_end(text, line);
+        const Token token = highlighter.token_at(text, offset);
         ByteRange range{};
         if (token.kind != TokenKind::plain && !token.range.empty())
             range = token.range;

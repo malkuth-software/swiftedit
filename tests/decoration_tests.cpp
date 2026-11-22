@@ -1,7 +1,6 @@
 // Decorations, style-run composition and the CSS outline: the pieces the
 // theme editor builds on (rule highlighting, compile-error markers, search
 // matches).
-#include "highlight/css_language.hpp"
 #include "highlight/css_outline.hpp"
 #include <array>
 #include <iostream>
@@ -31,15 +30,15 @@ hl::DecorationMask mask_of(std::initializer_list<hl::DecorationKind> kinds) {
 
 void composition_tests() {
     const std::string text = "a { b: c }";
-    hl::DocumentHighlighter highlighter(hl::css_theme_sheet_language());
+    hl::DocumentHighlighter highlighter(hl::language_named("css"));
     highlighter.reset(text);
     std::vector<hl::Token> tokens{};
-    highlighter.tokens_in(range(0U, text.size()), tokens);
+    highlighter.tokens_in(text, range(0U, text.size()), tokens);
     hl::StyleComposer composer{};
     std::vector<hl::StyleRun> runs{};
     composer.compose(range(0U, text.size()), tokens, {}, runs);
     check(runs.size() == 10U && runs.front().range == range(0U, 1U) &&
-              runs.front().syntax == hl::TokenKind::type_selector &&
+              runs.front().syntax == hl::TokenKind::tag &&
               runs[1].syntax == hl::TokenKind::plain && runs.back().range == range(9U, 10U),
           "Runs cover the window exactly, gaps as plain");
 
@@ -125,7 +124,7 @@ void outline_tests() {
                              "  button { opacity: 0.9; }\n"
                              "}\n"
                              "label { color: role(ink) !important }\n";
-    hl::DocumentHighlighter highlighter(hl::css_theme_sheet_language());
+    hl::DocumentHighlighter highlighter(hl::language_named("css"));
     highlighter.reset(text);
     hl::CssOutline outline{};
     outline.build(text, highlighter);
