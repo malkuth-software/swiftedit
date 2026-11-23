@@ -123,9 +123,15 @@ void theme_sheet_tests() {
 void form_document_tests() {
     const hl::Language &form = hl::language_named("form");
     expect_tokens(form, "<!-- one\ntwo -->\n<label id=\"a\" text=\"line\nnext\"/>",
-                  "comment:<!-- one comment:two --> punct:< tag:label property:id operator:= string:\"a\" "
+                  "comment:<!-- one comment:two --> punct:< tag:label property:id operator:= selector:\"a\" "
                   "property:text operator:= string:\"line string:next\" punct:/>",
-                  "Comments and quoted values continue across lines");
+                  "Comments and quoted values continue across lines; an id's value is a stable ID");
+    expect_tokens(hl::language_named("control"), "<part id='face' grid=\"id\"/>",
+                  "punct:< tag:part property:id operator:= selector:'face' property:grid operator:= string:\"id\" punct:/>",
+                  "A control document marks its stable IDs too");
+    expect_tokens(hl::language_named("xml"), "<a id=\"x\"/>",
+                  "punct:< tag:a property:id operator:= string:\"x\" punct:/>",
+                  "Plain XML has no stable IDs");
     expect_tokens(hl::language_named("control"), "<description>On &#38; off</description>",
                   "punct:< tag:description punct:> constant:&#38; punct:</ tag:description punct:>",
                   "A control document's text is plain, with its references marked");
@@ -202,6 +208,15 @@ void incremental_tests() {
     large.insert(inside, "x");
     static_cast<void>(highlighter.apply_edit(large, hl::TextEdit{hl::ByteOffset{inside}, 0U, 1U}));
     check(highlighter.counters().last_update_lines <= 2U, "A keystroke lexes at most two lines");
+    // Typing a word, one byte at a time, lexes a line or two each time and
+    // keeps every line's tokens what a full lex gives.
+    for (std::size_t typed = 0U; typed < 5U; ++typed) {
+        large.insert(inside + typed, "y");
+        static_cast<void>(highlighter.apply_edit(large, hl::TextEdit{hl::ByteOffset{inside + typed}, 0U, 1U}));
+        check(highlighter.counters().last_update_lines <= 2U, "Each typed byte lexes at most two lines");
+    }
+    large.erase(inside, 5U);
+    static_cast<void>(highlighter.apply_edit(large, hl::TextEdit{hl::ByteOffset{inside}, 5U, 0U}));
     std::vector<hl::Token> window{};
     highlighter.tokens_in(large, {hl::ByteOffset{inside}, hl::ByteOffset{inside + 6U}}, window);
     check(window.size() == 1U && window[0].kind == hl::TokenKind::property &&

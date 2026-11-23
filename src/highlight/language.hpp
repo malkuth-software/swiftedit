@@ -16,8 +16,9 @@ class Language final {
 public:
     // `name` and `display_name` must have static storage duration.
     constexpr Language(std::string_view name, std::string_view display_name,
-                       stxlib::syntax::Language syntax, bool outlined) noexcept
-        : name_(name), display_name_(display_name), syntax_(syntax), outlined_(outlined) {}
+                       stxlib::syntax::Language syntax, bool outlined, bool marks_identity) noexcept
+        : name_(name), display_name_(display_name), syntax_(syntax), outlined_(outlined),
+          marks_identity_(marks_identity) {}
     Language(const Language &) = delete;
     Language &operator=(const Language &) = delete;
 
@@ -30,12 +31,16 @@ public:
     [[nodiscard]] stxlib::syntax::Language syntax() const noexcept { return syntax_; }
     // Whether a CodeDocument builds a CSS outline for it (css, css-inline).
     [[nodiscard]] bool outlined() const noexcept { return outlined_; }
+    // Whether an attribute value after `id=` is a stable ID (the kind
+    // selector) rather than a string (form, control).
+    [[nodiscard]] bool marks_identity() const noexcept { return marks_identity_; }
 
 private:
     std::string_view name_;
     std::string_view display_name_;
     stxlib::syntax::Language syntax_;
     bool outlined_;
+    bool marks_identity_;
 };
 
 // The languages built in, in menu order: plain text, SwiftEdit's theme

@@ -80,32 +80,94 @@ private:
     std::array<LineToken, 64U> buffer_{};
 };
 
+// Gives an attribute value after `id=` the kind selector: the tokens from
+// `begin` to the end of `tokens` are one line's, and `line` is its bytes.
+void mark_identities(std::string_view line, std::vector<LineToken> &tokens, std::size_t begin) noexcept {
+    for (std::size_t index = begin + 2U; index < tokens.size(); ++index) {
+        LineToken &value = tokens[index];
+        const LineToken &equals = tokens[index - 1U];
+        const LineToken &name = tokens[index - 2U];
+        const bool after_equals = equals.kind == TokenKind::operator_symbol && equals.length == 1U;
+        const bool id_name = name.kind == TokenKind::property && line.substr(name.column, name.length) == "id";
+        if (value.kind == TokenKind::string && after_equals && id_name)
+            value.kind = TokenKind::selector;
+    }
+}
+
 } // namespace
 
 DocumentHighlighter::DocumentHighlighter(const Language &language)
-    : language_(&language), document_(make_document(language.syntax())) {}
+    : language_(&language), document_(make_document(language.syntax())) {
+    rebuild_tokens(std::string_view{});
+}
+
+bool DocumentHighlighter::holds_text() const noexcept {
+    const bool result = tokens_current_ && document_.ready();
+    return result;
+}
+
+void DocumentHighlighter::lex_lines(std::string_view text, std::size_t first, std::size_t count,
+                                    std::vector<LineTokens> &records, std::vector<LineToken> &tokens) const {
+    const sx::Language syntax = (*language_).syntax();
+    const bool marks_identity = (*language_).marks_identity();
+    for (std::size_t line = first; line < first + count; ++line) {
+        const sx::LineExtent extent = document_.line_extent(view_of(text), line);
+        const std::string_view content = text.substr(extent.start, extent.length - extent.terminator);
+        LineTokens record{};
+        record.first = tokens.size();
+        LineLexer lexer(syntax, content, document_.line_entry_state(line));
+        while (!lexer.done()) {
+            const std::span<const LineToken> batch = lexer.lex_more();
+            tokens.insert(tokens.end(), batch.begin(), batch.end());
+        }
+        if (marks_identity)
+            mark_identities(content, tokens, record.first);
+        record.count = tokens.size() - record.first;
+        records.push_back(record);
+    }
+}
+
+void DocumentHighlighter::rebuild_tokens(std::string_view text) {
+    tokens_current_ = false;
+    lines_.clear();
+    tokens_.clear();
+    if (!document_.ready())
+        return;
+    lex_lines(text, 0U, static_cast<std::size_t>(document_.line_count()), lines_, tokens_);
+    tokens_current_ = true;
+}
+
+std::span<const LineToken> DocumentHighlighter::kept_tokens(std::size_t line) const noexcept {
+    const LineTokens &record = lines_[line];
+    const std::span<const LineToken> result(tokens_.data() + record.first, record.count);
+    return result;
+}
 
 void DocumentHighlighter::reset(std::string_view text) {
     if (text.size() > maximum_text_bytes)
         throw std::length_error("The text is larger than the highlighter accepts.");
+    tokens_current_ = false;
     const stxlib::OperationStatus status = document_.reset(view_of(text));
     throw_if_failed(status);
+    rebuild_tokens(text);
 }
 
 void DocumentHighlighter::set_language(const Language &language, std::string_view text) {
     if (text.size() > maximum_text_bytes)
         throw std::length_error("The text is larger than the highlighter accepts.");
+    tokens_current_ = false;
     const stxlib::OperationStatus status = document_.set_language(language.syntax(), view_of(text));
     // The language changes even when finding the states fails: the
     // highlighter is then empty in the new language.
     language_ = &language;
     throw_if_failed(status);
+    rebuild_tokens(text);
 }
 
 ByteRange DocumentHighlighter::apply_edit(std::string_view text, TextEdit edit) {
     if (text.size() > maximum_text_bytes)
         throw std::length_error("The text is larger than the highlighter accepts.");
-    if (!document_.ready()) {
+    if (!holds_text()) {
         // Left empty by an allocation failure: start over from this text.
         reset(text);
         const ByteRange everything{ByteOffset{}, ByteOffset{text.size()}};
@@ -116,15 +178,47 @@ ByteRange DocumentHighlighter::apply_edit(std::string_view text, TextEdit edit) 
                       text.size() == old_size - edit.removed + edit.inserted;
     if (!fits)
         throw std::invalid_argument("The edit does not fit the highlighted text.");
+    const std::size_t old_lines = lines_.size();
+    // From here until the splice ends the kept tokens are not the text's.
+    tokens_current_ = false;
     const sx::TextEdit change{edit.start.value, edit.removed, edit.inserted};
     stxlib::OperationResult<sx::Damage> applied = document_.apply_edit(view_of(text), change);
     const stxlib::ErrorRecord *const failure = applied.error();
     if (failure != nullptr)
         throw_failure(*failure);
     const sx::Damage damage = *applied.value();
-    const std::uint64_t end_line = damage.first_line + damage.line_count;
-    const std::size_t start = document_.line_start(damage.first_line);
-    const std::size_t end = end_line < document_.line_count() ? document_.line_start(end_line) : text.size();
+    const std::size_t new_lines = static_cast<std::size_t>(document_.line_count());
+    const std::size_t first = static_cast<std::size_t>(damage.first_line);
+    const std::size_t added = static_cast<std::size_t>(damage.line_count);
+    // Old lines [first, first + replaced) became the damaged lines; the lines
+    // after them kept their content and entry state, so their tokens stand.
+    const std::size_t replaced = old_lines + added - new_lines;
+
+    scratch_lines_.clear();
+    scratch_tokens_.clear();
+    lex_lines(text, first, added, scratch_lines_, scratch_tokens_);
+    const std::size_t token_begin = lines_[first].first;
+    const std::size_t token_end = first + replaced < old_lines ? lines_[first + replaced].first : tokens_.size();
+    const std::ptrdiff_t token_delta = static_cast<std::ptrdiff_t>(scratch_tokens_.size()) -
+                                       static_cast<std::ptrdiff_t>(token_end - token_begin);
+    for (LineTokens &record : scratch_lines_)
+        record.first += token_begin;
+    for (std::size_t index = first + replaced; index < old_lines; ++index) {
+        LineTokens &record = lines_[index];
+        record.first = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(record.first) + token_delta);
+    }
+    tokens_.erase(tokens_.begin() + static_cast<std::ptrdiff_t>(token_begin),
+                  tokens_.begin() + static_cast<std::ptrdiff_t>(token_end));
+    tokens_.insert(tokens_.begin() + static_cast<std::ptrdiff_t>(token_begin), scratch_tokens_.cbegin(),
+                   scratch_tokens_.cend());
+    lines_.erase(lines_.begin() + static_cast<std::ptrdiff_t>(first),
+                 lines_.begin() + static_cast<std::ptrdiff_t>(first + replaced));
+    lines_.insert(lines_.begin() + static_cast<std::ptrdiff_t>(first), scratch_lines_.cbegin(), scratch_lines_.cend());
+    tokens_current_ = true;
+
+    const std::size_t end_line = first + added;
+    const std::size_t start = document_.line_start(first);
+    const std::size_t end = end_line < new_lines ? document_.line_start(end_line) : text.size();
     const ByteRange changed{ByteOffset{start}, ByteOffset{std::max(start, end)}};
     return changed;
 }
@@ -148,12 +242,6 @@ void DocumentHighlighter::require_current(std::string_view text) const {
 void DocumentHighlighter::require_line(LineIndex line) const {
     if (line.value >= line_count())
         throw std::out_of_range("The document has no such line.");
-}
-
-std::string_view DocumentHighlighter::line_content(std::string_view text, LineIndex line) const noexcept {
-    const sx::LineExtent extent = document_.line_extent(view_of(text), line.value);
-    const std::string_view result = text.substr(extent.start, extent.length - extent.terminator);
-    return result;
 }
 
 ByteOffset DocumentHighlighter::line_start(LineIndex line) const {
@@ -186,77 +274,58 @@ LexState DocumentHighlighter::line_entry_state(LineIndex line) const {
 void DocumentHighlighter::line_tokens(std::string_view text, LineIndex line, std::vector<LineToken> &tokens) const {
     tokens.clear();
     require_line(line);
-    if (!document_.ready())
+    if (!holds_text())
         return;
     require_current(text);
-    LineLexer lexer((*language_).syntax(), line_content(text, line), document_.line_entry_state(line.value));
-    while (!lexer.done()) {
-        const std::span<const LineToken> batch = lexer.lex_more();
-        tokens.insert(tokens.end(), batch.begin(), batch.end());
-    }
+    const std::span<const LineToken> kept = kept_tokens(line.value);
+    tokens.assign(kept.begin(), kept.end());
 }
 
 void DocumentHighlighter::tokens_in(std::string_view text, ByteRange window, std::vector<Token> &tokens) const {
     tokens.clear();
-    if (window.start >= window.end || !document_.ready())
+    if (window.start >= window.end || !holds_text())
         return;
     require_current(text);
-    const sx::Language syntax = (*language_).syntax();
-    const std::size_t lines = line_count();
-    bool past_window = false;
-    for (std::size_t line = line_at(window.start).value; line < lines && !past_window; ++line) {
-        const sx::LineExtent extent = document_.line_extent(view_of(text), line);
-        if (extent.start >= window.end.value)
+    const std::size_t lines = lines_.size();
+    for (std::size_t line = line_at(window.start).value; line < lines; ++line) {
+        const std::size_t line_begin = document_.line_start(line);
+        if (line_begin >= window.end.value)
             break;
-        const std::string_view content = text.substr(extent.start, extent.length - extent.terminator);
-        LineLexer lexer(syntax, content, document_.line_entry_state(line));
-        while (!lexer.done() && !past_window) {
-            const std::span<const LineToken> batch = lexer.lex_more();
-            for (const LineToken &token : batch) {
-                const ByteOffset token_start{extent.start + token.column};
-                const ByteOffset token_end{token_start.value + token.length};
-                if (token_end <= window.start)
-                    continue;
-                if (token_start >= window.end) {
-                    past_window = true;
-                    break;
-                }
-                const Token absolute{{token_start, token_end}, token.kind};
-                tokens.push_back(absolute);
-            }
+        for (const LineToken &token : kept_tokens(line)) {
+            const ByteOffset token_start{line_begin + token.column};
+            const ByteOffset token_end{token_start.value + token.length};
+            if (token_end <= window.start)
+                continue;
+            if (token_start >= window.end)
+                break;
+            const Token absolute{{token_start, token_end}, token.kind};
+            tokens.push_back(absolute);
         }
     }
 }
 
 Token DocumentHighlighter::token_at(std::string_view text, ByteOffset offset) const {
-    if (!document_.ready()) {
+    if (!holds_text()) {
         const Token empty{};
         return empty;
     }
     require_current(text);
     const LineIndex line = line_at(offset);
     const sx::LineExtent extent = document_.line_extent(view_of(text), line.value);
-    const std::size_t content_length = extent.length - extent.terminator;
-    const ByteOffset line_begin{extent.start};
-    const ByteOffset content_end{extent.start + content_length};
-    ByteOffset gap_start = line_begin;
-    LineLexer lexer((*language_).syntax(), text.substr(extent.start, content_length),
-                    document_.line_entry_state(line.value));
-    while (!lexer.done()) {
-        const std::span<const LineToken> batch = lexer.lex_more();
-        for (const LineToken &token : batch) {
-            const ByteOffset token_start{extent.start + token.column};
-            const ByteOffset token_end{token_start.value + token.length};
-            if (offset < token_start) {
-                const Token gap{{gap_start, token_start}, TokenKind::plain};
-                return gap;
-            }
-            if (offset < token_end) {
-                const Token found{{token_start, token_end}, token.kind};
-                return found;
-            }
-            gap_start = token_end;
+    const ByteOffset content_end{extent.start + extent.length - extent.terminator};
+    ByteOffset gap_start{extent.start};
+    for (const LineToken &token : kept_tokens(line.value)) {
+        const ByteOffset token_start{extent.start + token.column};
+        const ByteOffset token_end{token_start.value + token.length};
+        if (offset < token_start) {
+            const Token gap{{gap_start, token_start}, TokenKind::plain};
+            return gap;
         }
+        if (offset < token_end) {
+            const Token found{{token_start, token_end}, token.kind};
+            return found;
+        }
+        gap_start = token_end;
     }
     const Token tail{{gap_start, std::max(gap_start, content_end)}, TokenKind::plain};
     return tail;

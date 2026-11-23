@@ -23,18 +23,18 @@ std::string_view string_of(stxlib::TextView text) noexcept {
 // under STXlib's own names (they are static strings).
 Language syntax_language(sx::Language syntax) noexcept {
     return Language(string_of(sx::language_name(syntax)), string_of(sx::language_display_name(syntax)), syntax,
-                    false);
+                    false, false);
 }
 
 const std::array<Language, registry_size> &languages() noexcept {
     // Built on first use, so the order of static initialization across files
     // never matters. STXlib's languages follow its enumeration's order.
     static const std::array<Language, registry_size> registry{
-        Language("plain", "Plain text", sx::Language::plain, false),
-        Language("css", "CSS (theme sheet)", sx::Language::css, true),
-        Language("form", "Form document (XML)", sx::Language::xml, false),
-        Language("control", "Composite control (XML)", sx::Language::xml, false),
-        Language("css-inline", "CSS (inline style)", sx::Language::css, true),
+        Language("plain", "Plain text", sx::Language::plain, false, false),
+        Language("css", "CSS (theme sheet)", sx::Language::css, true, false),
+        Language("form", "Form document (XML)", sx::Language::xml, false, true),
+        Language("control", "Composite control (XML)", sx::Language::xml, false, true),
+        Language("css-inline", "CSS (inline style)", sx::Language::css, true, false),
         syntax_language(sx::Language::c),
         syntax_language(sx::Language::cpp),
         syntax_language(sx::Language::csharp),

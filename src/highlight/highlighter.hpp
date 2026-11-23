@@ -3,13 +3,22 @@
 // stxlib::syntax::Document.
 //
 // The document keeps each line's start and the lexer state the line is
-// entered in; it keeps no tokens. An edit re-lexes from the line before the
-// edit until a line after it is entered in the state it had before, and every
-// later line only has its start shifted, so a typical keystroke lexes one or
-// two lines whatever the document's size; an edit that opens a comment
-// re-lexes to the comment's end. Tokens are lexed on demand from the line's
-// entry state, only for the lines asked about (tokens_in, token_at,
-// line_tokens): a painter lexes exactly the lines it draws.
+// entered in. An edit re-lexes from the line before the edit until a line
+// after it is entered in the state it had before (stxlib::syntax's Damage
+// names those lines), and every later line only has its start shifted, so a
+// typical keystroke lexes one or two lines whatever the document's size; an
+// edit that opens a comment re-lexes to the comment's end.
+//
+// The highlighter keeps every line's tokens (line-relative columns, in one
+// array with a record per line). An edit lexes the damaged lines' tokens and
+// splices them in place of the old lines'; the records after them only have
+// their token index shifted. Queries (tokens_in, token_at, line_tokens, the
+// outline's walk) read the kept tokens and lex nothing.
+//
+// A language that marks identities (Language::marks_identity: form and
+// control) gives an attribute value after `id=` the kind selector, as
+// SwiftEdit's XML lexer gave it its identity kind; the value's first line
+// only, when it spans lines.
 //
 // The highlighter does not keep the text. Each call that needs it borrows the
 // caller's current text for the call; the caller keeps that text and the
@@ -17,6 +26,7 @@
 // reset). One execution context owns a highlighter.
 #include "highlight_types.hpp"
 #include "language.hpp"
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -112,15 +122,36 @@ public:
     [[nodiscard]] HighlightCounters counters() const noexcept;
 
 private:
+    // One line's slice of tokens_.
+    struct LineTokens final {
+        std::size_t first{};
+        std::size_t count{};
+    };
+
     // Each call taking `text` refuses (std::invalid_argument) a text whose
     // size is not the highlighted text's.
     void require_current(std::string_view text) const;
     void require_line(LineIndex line) const;
-    // The line's content (without its terminator) in `text`.
-    [[nodiscard]] std::string_view line_content(std::string_view text, LineIndex line) const noexcept;
+    // Whether the document and the kept tokens hold the text: false after a
+    // refused allocation, until a reset succeeds.
+    [[nodiscard]] bool holds_text() const noexcept;
+    // Lexes lines [first, first + count) of `text` and appends their records
+    // and tokens to `records` and `tokens` (record indexes into `tokens`).
+    void lex_lines(std::string_view text, std::size_t first, std::size_t count, std::vector<LineTokens> &records,
+                   std::vector<LineToken> &tokens) const;
+    // Lexes every line's tokens again.
+    void rebuild_tokens(std::string_view text);
+    // The kept tokens of `line` (below line_count, when holds_text).
+    [[nodiscard]] std::span<const LineToken> kept_tokens(std::size_t line) const noexcept;
 
     const Language *language_{};
     stxlib::syntax::Document document_{};
+    std::vector<LineTokens> lines_{};
+    std::vector<LineToken> tokens_{};
+    bool tokens_current_{};
+    // Reused by apply_edit: the damaged lines' records and tokens.
+    std::vector<LineTokens> scratch_lines_{};
+    std::vector<LineToken> scratch_tokens_{};
 };
 
 } // namespace swiftedit::highlight
