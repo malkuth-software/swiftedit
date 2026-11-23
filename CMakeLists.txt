@@ -39,6 +39,10 @@ add_test(NAME code-document COMMAND swiftedit-code-document-tests)
 add_executable(swiftedit-code-editor-tests tests/code_editor_tests.cpp)
 target_link_libraries(swiftedit-code-editor-tests PRIVATE swiftedit_code_editor)
 add_test(NAME code-editor COMMAND swiftedit-code-editor-tests)
+# Highlighting cost through CodeDocument (not a test; run by hand or by the
+# integrator, before and after a highlighter change).
+add_executable(swiftedit-highlight-bench tests/highlight_bench.cpp)
+target_link_libraries(swiftedit-highlight-bench PRIVATE swiftedit_highlight)
 if(WIN32)
   set(SWIFTEDIT_FILE_SOURCES src/file_windows.cpp src/paged_windows.cpp)
 elseif(APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
