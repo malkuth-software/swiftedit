@@ -9,6 +9,7 @@
 #endif
 
 namespace gf = gui_forms;
+namespace {
 void report_samples(const std::string_view label, std::vector<double> samples) {
     if (samples.size() != 21)
         throw std::runtime_error("Markdown timing sample set is incomplete.");
@@ -277,6 +278,7 @@ private:
     gf::FrameTime close_started_{}, shutdown_started_{};
     LayoutShutdown layout_shutdown_{LayoutShutdown::none};
 };
+} // namespace
 int main(const int argc, char *argv[]) {
     try {
         const bool distinct_words = argc == 2 && std::string_view(argv[1]) == "--distinct-words";

@@ -4,6 +4,7 @@
 #include <iostream>
 #include <stdexcept>
 
+namespace {
 void require(bool condition, const char *message) {
     if (!condition)
         throw std::runtime_error(message);
@@ -17,6 +18,7 @@ void no_result(const swiftedit::SessionWordCount &count) {
     }
     require(refused, "Incomplete count must not publish a result");
 }
+} // namespace
 int main() {
     try {
         using namespace swiftedit;

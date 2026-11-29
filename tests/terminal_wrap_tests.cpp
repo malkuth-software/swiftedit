@@ -57,7 +57,6 @@ void verify(swiftedit::TerminalBuffer &buffer, std::size_t line, std::size_t wid
               buffer.session().stamp().revision == stamp.revision,
           "Visual wrapping must not edit the document");
 }
-} // namespace
 void verify_view() {
     swiftedit::TerminalBuffer buffer{};
     swiftedit::TerminalWrapView view{};
@@ -220,6 +219,7 @@ void verify_checkpoints() {
     view.move(buffer, swiftedit::TerminalMotion::up, false, 1, 4);
     check(buffer.selection().caret == 6, "Resize invalidates existing sparse checkpoints");
 }
+} // namespace
 int main() {
     try {
         verify_view();

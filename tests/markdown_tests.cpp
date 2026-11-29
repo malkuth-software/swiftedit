@@ -2,10 +2,12 @@
 #include <iostream>
 #include <stdexcept>
 
+namespace {
 void check(bool condition, const char *message) {
     if (!condition)
         throw std::runtime_error(message);
 }
+} // namespace
 int main() {
     try {
         std::stop_source cancelled{};

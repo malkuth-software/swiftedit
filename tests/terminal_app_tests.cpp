@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iostream>
 
+namespace {
 class ScriptConsole final : public swiftedit::TerminalConsole {
 public:
     std::vector<swiftedit::TerminalInput> inputs{};
@@ -151,6 +152,7 @@ int run_case(swiftedit::Terminal &terminal, const std::filesystem::path &path,
     std::cerr << "Finished terminal scenario: " << name << " (" << elapsed << " s)" << std::endl;
     return result;
 }
+} // namespace
 int main() {
     try {
         const std::filesystem::path directory = std::filesystem::temp_directory_path() /

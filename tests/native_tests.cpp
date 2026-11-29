@@ -10,6 +10,7 @@
 #include "mac_view_snapshot.hpp"
 #endif
 namespace gf = gui_forms;
+namespace {
 void require(bool good, const char *message) {
     if (!good)
         throw std::runtime_error(message);
@@ -497,6 +498,7 @@ public:
         require(result.accepted() && passed, "Native lifecycle smoke completion");
     }
 };
+} // namespace
 int main() {
     try {
         std::filesystem::path filename(u8"notepad-native-&-\u03b1-");

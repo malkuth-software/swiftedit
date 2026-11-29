@@ -7,6 +7,7 @@
 #include <thread>
 
 namespace gf = gui_forms;
+namespace {
 class ResultPainter final : public gf::Painter {
 public:
     std::size_t results{};
@@ -27,6 +28,7 @@ public:
             error = true;
     }
 };
+} // namespace
 int main(int argc, char **argv) {
     try {
         if (argc != 2 && (argc != 3 || (std::string_view(argv[2]) != "--large" &&
