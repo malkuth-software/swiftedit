@@ -34,6 +34,22 @@ def sha256(path: Path) -> str:
     return result
 
 
+def gui_forms_toolchain() -> list[str]:
+    """The pinned GUI.Forms' toolchain options for this host.
+
+    Linux and macOS: gui_forms/cmake/llvm22.cmake. Windows: x86_64-pc-windows-msvc
+    on STXlib's own runtime (GUI.Forms 1.0.6; no MinGW), whose three locations
+    gui_forms/tools/own_runtime.py build sets in the environment. GUI.Forms'
+    tools/toolkit_configure.py chooses, so SwiftEdit configures as the SDK did.
+    """
+    tools: str = str(Path('gui_forms/tools').resolve())
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import toolkit_configure
+    options: list[str] = toolkit_configure.toolchain_options(Path('gui_forms').resolve())
+    return options
+
+
 # The sanitized configuration, matching GUI.Forms' sanitizer trees
 # (template_harness ci_build_steps.py): AddressSanitizer and
 # UndefinedBehaviorSanitizer on SwiftEdit's own code, every report fatal,
@@ -102,14 +118,14 @@ def main() -> None:
     manifest: dict = json.loads((sdk / 'manifest.json').read_text(encoding='utf-8'))
     dependencies: dict = json.loads(Path('ci/dependencies.json').read_text())
     gui: Path
-    toolchain: Path
+    toolchain: list[str]
     prefix: str
     if lockstep:
         if (manifest.get('dependency_mode') != 'lockstep-installed-prefix'
                 or manifest['platform'] != arguments.platform):
             raise RuntimeError('The lockstep packages differ from the dependency lock; run prepare_dependencies.py')
         gui = Path(manifest['gui_forms_prefix'])
-        toolchain = Path(manifest['toolchain_file'])
+        toolchain = ['-DCMAKE_TOOLCHAIN_FILE=' + manifest['toolchain_file']]
         os.environ['CCACHE_DIR'] = manifest['ccache_dir']
         if manifest['llvm_runtime']:
             os.environ['GUI_FORMS_LLVM_RUNTIME'] = manifest['llvm_runtime']
@@ -121,7 +137,7 @@ def main() -> None:
                 or manifest['platform'] != arguments.platform):
             raise RuntimeError('Installed packages differ from the dependency lock')
         gui = sdk / 'gui-forms-sdk'
-        toolchain = Path('gui_forms/cmake/llvm22.cmake').resolve()
+        toolchain = gui_forms_toolchain()
         os.environ['CCACHE_DIR'] = str(Path('.ccache').resolve())
         if arguments.platform == 'macos-arm64':
             os.environ['GUI_FORMS_LLVM_RUNTIME'] = str(Path('.build/toolchain/llvm-22.1.8-macos14').resolve())
@@ -139,7 +155,7 @@ def main() -> None:
         run(['cmake', '-S', '.', '-B', str(build), '-G', 'Ninja'] + configuration + [
              '-DSWIFTEDIT_RELEASE_VERSION=' + project_version(),
              '-DCMAKE_PREFIX_PATH=' + prefix, '-DNOTEPAD_NATIVE_TESTS=' + ('ON' if native_tests else 'OFF'),
-             '-DCMAKE_TOOLCHAIN_FILE=' + str(toolchain),
+             *toolchain,
              '-DCMAKE_C_COMPILER_LAUNCHER=ccache', '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache',
              '-DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache'])
         run(['cmake', '--build', str(build), '--parallel', str(arguments.jobs)])
