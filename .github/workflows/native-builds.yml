@@ -12,6 +12,10 @@ on:
         description: Publish tested installers from master
         type: boolean
         default: false
+      run_tests:
+        description: Also run ctest after compiling (pull requests and pushes compile only)
+        type: boolean
+        default: false
 permissions:
   contents: read
 # A newer push to a pull request cancels its older run. Master pushes are
@@ -208,7 +212,7 @@ jobs:
         run: python -B tools/prepare_dependencies.py --platform ${{ matrix.platform }} --jobs 4
       - name: Compile SwiftEdit
         id: compile
-        run: python -B tools/Build-Native.py --platform ${{ matrix.platform }} --build-only --jobs 4
+        run: python -B tools/Build-Native.py --platform ${{ matrix.platform }} ${{ !inputs.run_tests && '--build-only' || '' }} --jobs 4
       - name: Report compiler cache statistics
         if: always()
         run: |
