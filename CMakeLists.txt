@@ -16,10 +16,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_NO_SYSTEM_FROM_IMPORTED ON)
 find_package(Threads REQUIRED)
-find_package(GUIForms 0.6 CONFIG REQUIRED COMPONENTS Application)
+find_package(GUIForms 1.0 CONFIG REQUIRED COMPONENTS Application)
 # The standalone RTF/markdown package, built from the pinned GUI.Forms
 # checkout beside the SDK (pin_note in ci/dependencies.json).
-find_package(stx_rtf2md 0.1 CONFIG REQUIRED)
+find_package(stx_rtf2md 1.0 CONFIG REQUIRED)
 # The PNG encoder every GUI.Forms host uses, for the screenshot run.
 find_package(stx_png CONFIG REQUIRED)
 add_library(swiftedit_md4c STATIC third_party/md4c/md4c.c third_party/md4c/entity.c)
@@ -328,8 +328,10 @@ if(NOTEPAD_BUILD_UI)
       set_tests_properties(mac-idle-probe PROPERTIES TIMEOUT 45)
     endif()
   endif()
-  if(MSVC)
-    target_link_options(notepad PRIVATE /ENTRY:mainCRTStartup)
+  # x86_64-pc-windows-msvc (GUI.Forms 1.0.6, STXlib's own runtime): a WIN32
+  # program that defines main enters at mainCRTStartup.
+  if(MSVC OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
+    target_link_options(notepad PRIVATE "LINKER:/ENTRY:mainCRTStartup")
   endif()
   # One module (GUI.Forms 66f82629b): GUI.Forms links statically into the
   # executable, so nothing is copied beside it. The bundle carries only the

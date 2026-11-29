@@ -159,6 +159,28 @@ jobs:
       - name: Identify the shared compiler and SDK contract
         id: compiler
         run: python -B gui_forms/tools/compiler_identity.py
+      # Windows builds x86_64-pc-windows-msvc on STXlib's own runtime, as
+      # GUI.Forms 1.0.6 does (no MinGW runtime, Visual C++ tools or Windows
+      # SDK): GUI.Forms' tools/own_runtime.py builds static libc++ 22.1.8 and
+      # STXlib's C and Windows runtime from the STXlib commit its stx pin
+      # names, and sets the toolchain's three locations in the environment,
+      # which the SDK build and SwiftEdit's configure read. Cached per pin and
+      # recipe, with the key GUI.Forms' CI uses.
+      - uses: actions/cache/restore@v4
+        id: own-runtime
+        if: runner.os == 'Windows'
+        with:
+          path: .ci/own-runtime
+          key: gui-own-runtime-v1-${{ steps.compiler.outputs.identity }}-${{ hashFiles('gui_forms/stx.lock', 'gui_forms/tools/own_runtime.py', 'gui_forms/cmake/llvm22-windows-msvc.cmake', 'gui_forms/cmake/llvm22-windows-msvc-own.cmake') }}
+      - name: Build STXlib's own runtime and libc++ for the Windows target
+        id: own-runtime-build
+        if: runner.os == 'Windows'
+        run: python gui_forms/tools/own_runtime.py build --out .ci/own-runtime --jobs 4 --github-env
+      - uses: actions/cache/save@v4
+        if: steps.own-runtime-build.outcome == 'success' && steps.own-runtime.outputs.cache-hit != 'true'
+        with:
+          path: .ci/own-runtime
+          key: ${{ steps.own-runtime.outputs.cache-primary-key }}
       - uses: actions/cache/restore@v4
         id: objects
         with:
