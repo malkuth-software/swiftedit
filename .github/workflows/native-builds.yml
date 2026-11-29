@@ -212,7 +212,7 @@ jobs:
         run: python -B tools/prepare_dependencies.py --platform ${{ matrix.platform }} --jobs 4
       - name: Compile SwiftEdit
         id: compile
-        run: python -B tools/Build-Native.py --platform ${{ matrix.platform }} ${{ !inputs.run_tests && '--build-only' || '' }} --jobs 4
+        run: ${{ inputs.run_tests && runner.os == 'Linux' && 'xvfb-run -a' || '' }} python -B tools/Build-Native.py --platform ${{ matrix.platform }} ${{ !inputs.run_tests && '--build-only' || '' }} --jobs 4
       - name: Report compiler cache statistics
         if: always()
         run: |
