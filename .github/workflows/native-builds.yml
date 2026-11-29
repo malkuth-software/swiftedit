@@ -1,7 +1,7 @@
 name: Build cross-platform SwiftEdit
 on:
   push:
-    branches: [master]
+    branches: [main]
     tags: ['v*']
     paths-ignore: ['docs/**', '*.md']
   # Every pull request runs, so "SwiftEdit checks" always reports for branch protection.
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish tested installers from master
+        description: Publish tested installers from main
         type: boolean
         default: false
       run_tests:
@@ -18,11 +18,11 @@ on:
         default: false
 permissions:
   contents: read
-# A newer push to a pull request cancels its older run. Master pushes are
+# A newer push to a pull request cancels its older run. Main pushes are
 # never cancelled: each run completes, and a merge landing meanwhile waits
 # (GitHub keeps only the newest waiting run), so the release run of the
-# current master always finishes. Publish-Release.py publishes only when its
-# revision is still master's head.
+# current main always finishes. Publish-Release.py publishes only when its
+# revision is still main's head.
 concurrency:
   group: native-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

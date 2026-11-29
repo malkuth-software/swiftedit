@@ -1,16 +1,16 @@
 # Automatic installer releases
 
-SwiftEdit follows PlaySuite's publication flow: a code push to `master` selects
+SwiftEdit follows PlaySuite's publication flow: a code push to `main` selects
 one version, builds the three native platforms with imported GUI.Forms and
 retained consumer caches, tests the applications and installers, then publishes
 the complete tested set as an immutable GitHub release.
 
 ## Triggers and version identity
 
-- Code pushes to `master` publish after all native jobs pass.
+- Code pushes to `main` publish after all native jobs pass.
 - Pull requests build and test without publication.
 - Manual workflow dispatch builds without publication unless `publish` is
-  selected. Manual publication is restricted to `master`.
+  selected. Manual publication is restricted to `main`.
 - Explicit `v` tags remain supported within the source baseline major/minor
   series, at or above its baseline patch version.
 - Documentation-only pushes are skipped. A newer branch run supersedes older

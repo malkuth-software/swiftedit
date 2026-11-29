@@ -30,10 +30,10 @@ def baseline() -> str:
 
 def select(base: str, event: str, ref: str, run_number: int, requested: bool = False) -> dict[str, str]:
     parts: list[int] = validate(base)
-    publish: bool = event == 'push' and (ref == 'refs/heads/master' or ref.startswith('refs/tags/v'))
+    publish: bool = event == 'push' and (ref == 'refs/heads/main' or ref.startswith('refs/tags/v'))
     if event == 'workflow_dispatch' and requested:
-        if ref != 'refs/heads/master':
-            raise ValueError('Manual publication requires master')
+        if ref != 'refs/heads/main':
+            raise ValueError('Manual publication requires main')
         publish = True
     version: str = base
     if ref.startswith('refs/tags/'):
