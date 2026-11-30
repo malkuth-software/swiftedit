@@ -59,6 +59,8 @@ public:
     std::array<WindowHooks, 7> hooks{};
     gf::ApplicationWindowHandle main_handle{};
     std::size_t ready_count{};
+    // Ticks spent waiting for the main window to be ordered on screen.
+    std::size_t visibility_waits{};
     bool passed{};
     bool find_open_requested{};
     std::chrono::steady_clock::time_point find_requested_at{};
@@ -120,6 +122,23 @@ public:
             switch (current_stage) {
             case 0: {
                 if (!find_open_requested) {
+#ifdef __APPLE__
+                    // GUI.Forms orders a window front only once its first
+                    // frame is presented off screen (first-frame show), so
+                    // "all windows ready" plus one 60 ms tick does not mean
+                    // the main window is on screen yet; read once there, it
+                    // failed on a loaded runner (run 46321880894). Waited on
+                    // without a limit of its own; ctest's TIMEOUT is the
+                    // hang guard.
+                    if (!native_window_visible(expected_title(false).c_str())) {
+                        ++visibility_waits;
+                        if (visibility_waits % 20 == 0)
+                            std::cout << "Waiting for the main window to be ordered on screen: "
+                                      << visibility_waits << " ticks\n";
+                        --stage;
+                        return;
+                    }
+#endif
                     require((*(*editor).text_control()).text.read() == "native\r\nfixture",
                             "Native initial file");
                     verify_title(false);

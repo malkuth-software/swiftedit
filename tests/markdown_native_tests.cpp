@@ -239,24 +239,37 @@ private:
             (*timer_).set_interval(std::chrono::milliseconds(200));
             return;
         }
-        if ((*window_).occluded() || metrics.paint_passes == 0 || !(*view_).presentation_ready()) {
-            if (ticks_ < 100)
-                return;
-        } else {
-            try {
-                if ((*view_).block_count() < 8)
-                    throw std::runtime_error("Markdown native fixture did not parse its blocks.");
+        // The model is unoccluded and paints while GUI.Forms holds the window
+        // off screen for its first-frame show, so a painted, ready view does
+        // not mean the native window is on screen; the capture needs it there
+        // (run 46321880894 captured too early). Waited on without a limit of
+        // its own; ctest's TIMEOUT is the hang guard.
+        bool native_shown = true;
 #ifdef __APPLE__
-                capture_native_view("SwiftEdit Markdown native regression", "markdown");
+        native_shown = native_window_visible("SwiftEdit Markdown native regression");
 #endif
-                passed_ = true;
-                std::cout << "Native Markdown observed paint: " << metrics.to_json() << '\n';
-                begin_stress();
-                (*timer_).set_interval(std::chrono::milliseconds(10));
-                return;
-            } catch (...) {
-                failure_ = std::current_exception();
-            }
+        if ((*window_).occluded() || metrics.paint_passes == 0 || !(*view_).presentation_ready() ||
+            !native_shown) {
+            if (ticks_ % 20 == 0)
+                std::cout << "Waiting for native Markdown presentation: ticks=" << ticks_
+                          << " occluded=" << (*window_).occluded() << " paint_passes=" << metrics.paint_passes
+                          << " ready=" << (*view_).presentation_ready() << " native_shown=" << native_shown
+                          << '\n';
+            return;
+        }
+        try {
+            if ((*view_).block_count() < 8)
+                throw std::runtime_error("Markdown native fixture did not parse its blocks.");
+#ifdef __APPLE__
+            capture_native_view("SwiftEdit Markdown native regression", "markdown");
+#endif
+            passed_ = true;
+            std::cout << "Native Markdown observed paint: " << metrics.to_json() << '\n';
+            begin_stress();
+            (*timer_).set_interval(std::chrono::milliseconds(10));
+            return;
+        } catch (...) {
+            failure_ = std::current_exception();
         }
         (*timer_).stop();
         static_cast<void>(handle_.request_close());
