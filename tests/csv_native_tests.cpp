@@ -9,6 +9,7 @@
 #endif
 
 namespace gf = gui_forms;
+namespace {
 class CsvResultProbe final : public gf::Painter {
 public:
     std::size_t results{};
@@ -195,6 +196,7 @@ private:
     double maximum_gap_ms_{}, maximum_input_ms_{};
     std::exception_ptr capture_failure_{};
 };
+} // namespace
 int main() {
     try {
         CsvNative test{};

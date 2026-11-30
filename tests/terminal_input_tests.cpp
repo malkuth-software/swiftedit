@@ -2,6 +2,7 @@
 #include <iostream>
 #include <stdexcept>
 
+namespace {
 void check(const bool condition, const char *const message) {
     if (!condition)
         throw std::runtime_error(message);
@@ -17,6 +18,7 @@ swiftedit::TerminalInput decode(const std::string_view bytes) {
     swiftedit::TerminalInput result = decoder.take();
     return result;
 }
+} // namespace
 int main() {
     try {
         swiftedit::TerminalInput event = decode("\x1b[1;6D");

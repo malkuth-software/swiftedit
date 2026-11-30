@@ -6,6 +6,7 @@
 #include "platform.hpp"
 
 using namespace notepad;
+namespace {
 void require(bool test, const char *label) {
     if (!test)
         throw std::runtime_error(label);
@@ -15,6 +16,7 @@ void raw(const std::filesystem::path &path, std::string_view text) {
     std::ofstream out(path, std::ios::binary);
     out.write(text.data(), text.size());
 }
+} // namespace
 int main() {
     try {
         struct WordFixture {

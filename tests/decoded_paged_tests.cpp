@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 namespace se = swiftedit;
+namespace {
 void check(const bool value, const char *message) {
     if (!value) throw std::runtime_error(message);
 }
@@ -94,6 +95,7 @@ void verify_malformed_utf16(const std::filesystem::path &path) {
               "Odd UTF-16, isolated or unpaired surrogates never publish");
     }
 }
+} // namespace
 int main() {
     try {
         const std::filesystem::path directory = std::filesystem::temp_directory_path() /

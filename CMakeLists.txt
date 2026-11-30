@@ -22,6 +22,18 @@ find_package(GUIForms 1.0 CONFIG REQUIRED COMPONENTS Application)
 find_package(stx_rtf2md 1.0 CONFIG REQUIRED)
 # The PNG encoder every GUI.Forms host uses, for the screenshot run.
 find_package(stx_png CONFIG REQUIRED)
+# x86_64-pc-windows-msvc: the GUI.Forms SDK's archives hold ThinLTO bitcode
+# (GUI_FORMS_LTO in its release build), so every program reaching
+# GUIForms::Application runs ThinLTO code generation over the toolkit at its
+# link (cmake/TestRunners.cmake). lld-link's ThinLTO cache keeps each
+# module's generated object by the hash of its inputs, so a module another
+# program of this tree already generated identically, or a relink after an
+# unrelated change, is read back instead of compiled again. The output is
+# unchanged. Added before any target, so every target's link options equal
+# the directory's (cmake/TestRunners.cmake compares them).
+if((MSVC OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC") AND CMAKE_LINKER_TYPE STREQUAL "LLD")
+  add_link_options("LINKER:/lldltocache:${CMAKE_BINARY_DIR}/thinlto-cache")
+endif()
 add_library(swiftedit_md4c STATIC third_party/md4c/md4c.c third_party/md4c/entity.c)
 target_include_directories(swiftedit_md4c PUBLIC third_party/md4c)
 # The highlighter and the embeddable code editor (cmake/SwiftEditCodeEditor.cmake,
@@ -90,7 +102,9 @@ add_executable(swiftedit-csv-calculator-tests tests/csv_calculator_tests.cpp)
 target_link_libraries(swiftedit-csv-calculator-tests PRIVATE notepad_document)
 add_test(NAME csv-calculator COMMAND swiftedit-csv-calculator-tests)
 add_executable(swiftedit-csv-cancel-bench tests/csv_cancel_bench.cpp)
-target_link_libraries(swiftedit-csv-cancel-bench PRIVATE notepad_document Threads::Threads)
+# Threads::Threads reaches it through notepad_document; naming only
+# notepad_document lets it share that group's runner (cmake/TestRunners.cmake).
+target_link_libraries(swiftedit-csv-cancel-bench PRIVATE notepad_document)
 target_sources(notepad_document PRIVATE src/source_snapshot.cpp)
 add_executable(swiftedit-source-snapshot-tests tests/source_snapshot_tests.cpp)
 target_link_libraries(swiftedit-source-snapshot-tests PRIVATE notepad_document)
@@ -355,6 +369,12 @@ add_executable(swiftedit-text-copy-bench tests/text_copy_bench.cpp)
 target_link_libraries(swiftedit-text-copy-bench PRIVATE notepad_document)
 add_executable(swiftedit-terminal-navigation-bench tests/terminal_navigation_bench.cpp)
 target_link_libraries(swiftedit-terminal-navigation-bench PRIVATE notepad_document)
+
+# Every test and bench program is defined: the ones that may share a runner
+# program become launchers of it (cmake/TestRunners.cmake; on by default on
+# Windows, where each program's link repeats the SDK's ThinLTO code generation).
+include(cmake/TestRunners.cmake)
+swiftedit_merge_test_programs()
 
 # Stable consumer entry points, independent of internal historical target names.
 if(NOTEPAD_BUILD_UI)

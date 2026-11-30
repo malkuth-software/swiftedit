@@ -13,6 +13,7 @@
 #include <signal.h>
 #endif
 
+namespace {
 void check(bool b, const char *s) {
     if (!b)
         throw std::runtime_error(s);
@@ -181,6 +182,7 @@ void verify_decoded_sessions(const std::filesystem::path &dir) {
               retained.stamp().revision == before_save.revision && retained.undo() && retained.text() == "A",
           "Encoded output at the read-only threshold preserves disk bytes, baseline, encoding and undo");
 }
+} // namespace
 int main() {
     try {
         using namespace swiftedit;

@@ -6,6 +6,7 @@
 
 namespace se = swiftedit;
 namespace gf = gui_forms;
+namespace {
 bool mapping_matches(const gf::DocumentPage &page, const se::DisplayPage &expected) {
     std::size_t index = 0;
     for (const se::DisplayUnit &unit : expected.units()) {
@@ -82,6 +83,7 @@ void measure(std::ofstream &output, const std::filesystem::path &path,
     std::cout << name << " projection p50/p95/p99/max ms " << samples[14] << '/'
               << samples[28] << '/' << samples[29] << '/' << samples.back() << '\n';
 }
+} // namespace
 int main(int argc, char **argv) {
     try {
         if (argc != 2)

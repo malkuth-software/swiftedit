@@ -8,6 +8,7 @@
 #include <thread>
 
 namespace gf = gui_forms;
+namespace {
 class ObservingPainter final : public gf::Painter {
 public:
     std::size_t measurements{}, texts{};
@@ -670,6 +671,7 @@ void verify_markdown_metric_invalidation() {
     check(replacement.measurements == measurements,
           "Stable Markdown painting reuses the replacement provider geometry");
 }
+} // namespace
 int main() {
     try {
         verify_markdown_layout_slices();

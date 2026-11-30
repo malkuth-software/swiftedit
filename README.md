@@ -31,12 +31,12 @@ v0.3.0 includes the CLI on Windows and Linux only.
 Native CI builds and tests Windows x64, macOS ARM64, Linux x64 and Linux arm64 on code pushes.
 It builds matching public packages from the standalone source revisions in
 `ci/dependencies.json`, importing verified provider compiler caches. After all three native jobs and packaged startup checks
-and installer checks pass, master pushes automatically publish one immutable
+and installer checks pass, main pushes automatically publish one immutable
 release containing all three installers and portable archives. Following
 PlaySuite, the version is selected before building: baseline major/minor plus
 baseline patch + workflow run number. Numbers can skip; reruns keep their version.
 Pull requests and ordinary manual runs build and test without publishing.
-Manual runs can request publication from master; explicit version tags remain
+Manual runs can request publication from main; explicit version tags remain
 supported. Documentation-only pushes are skipped. Historical downloads remain available.
 The
 [first release evidence](docs/DOGFOOD_2026-10-01.md) records the exact checks.

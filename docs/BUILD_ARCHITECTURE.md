@@ -47,6 +47,27 @@ two jobs; dedicated CI runners use four.
 wrapper uses this same toolchain and incremental build. It checks SDK content
 fingerprints without cleaning reusable objects on every dependency refresh.
 
+### Test links on Windows
+
+On `x86_64-pc-windows-msvc` the SDK's archives hold ThinLTO bitcode (its
+release build keeps `GUI_FORMS_LTO`, and CI imports that build's compiler
+cache), and the Application archive is linked whole. Every program that
+reaches `GUIForms::Application` therefore runs ThinLTO code generation over
+the whole toolkit at its link: about 150 s per program at `-j4`. With 54 test
+and bench programs this was 35 of the Windows job's 47 minutes (PR #12,
+GUI.Forms `3b865142c`); Linux and macOS link native objects in seconds.
+
+`cmake/TestRunners.cmake` (default on Windows, `SWIFTEDIT_TEST_RUNNERS`)
+therefore links the test and bench programs that share a link list into one
+runner per list, as GUI.Forms' own tests do. Each program stays a target of
+its own name: a small launcher (`tests/support/test_launcher.c`) runs
+`<runner> <program> <arguments>`, so every `ctest` name, property and bench
+path is unchanged and every test still runs in its own process. A program
+joins only when `tools/check_runner_source.py` finds every helper in an
+anonymous namespace; programs that run or copy their own image stay apart.
+lld-link's ThinLTO cache (`<build>/thinlto-cache`) reuses identical module
+code generation between the remaining links.
+
 ## Measured local validation
 
 Windows x64, Clang 22.1.8, Release, two jobs, 2026-10-07:

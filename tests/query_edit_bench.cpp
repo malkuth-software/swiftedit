@@ -7,6 +7,7 @@
 namespace gf = gui_forms;
 // Counts draw submissions and uses the public fallback text metrics. This is
 // control preparation/submission timing, not a native raster/compositor probe.
+namespace {
 class QueryPainter final : public gf::Painter {
 public:
     std::size_t texts{};
@@ -80,6 +81,7 @@ void measure(std::ofstream &output, const std::string &name, const std::string &
               << "; undo: " << undos[99] << '/' << undos[189] << '/' << undos[197]
               << '/' << undos.back() << '\n';
 }
+} // namespace
 int main(int argc, char **argv) {
     try {
         if (argc != 2 && !(argc == 3 && std::string_view(argv[2]) == "--paint"))

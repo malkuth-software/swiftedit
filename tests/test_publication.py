@@ -13,15 +13,15 @@ from unittest.mock import patch
 
 
 class PublicationTests(unittest.TestCase):
-    def test_master_selects_version_before_build_and_reruns_keep_it(self) -> None:
-        selected: dict = select('0.3.10', 'push', 'refs/heads/master', 40)
+    def test_main_selects_version_before_build_and_reruns_keep_it(self) -> None:
+        selected: dict = select('0.3.10', 'push', 'refs/heads/main', 40)
         self.assertEqual(selected, {'version': '0.3.50', 'tag': 'v0.3.50', 'publish': 'true'})
-        self.assertEqual(selected, select('0.3.10', 'push', 'refs/heads/master', 40))
+        self.assertEqual(selected, select('0.3.10', 'push', 'refs/heads/main', 40))
 
     def test_pull_requests_and_manual_dry_runs_do_not_publish(self) -> None:
         self.assertEqual(select('0.3.10', 'pull_request', 'refs/pull/7/merge', 40)['publish'], 'false')
-        self.assertEqual(select('0.3.10', 'workflow_dispatch', 'refs/heads/master', 40)['publish'], 'false')
-        self.assertEqual(select('0.3.10', 'workflow_dispatch', 'refs/heads/master', 40, True)['publish'], 'true')
+        self.assertEqual(select('0.3.10', 'workflow_dispatch', 'refs/heads/main', 40)['publish'], 'false')
+        self.assertEqual(select('0.3.10', 'workflow_dispatch', 'refs/heads/main', 40, True)['publish'], 'true')
         with self.assertRaises(ValueError):
             select('0.3.10', 'workflow_dispatch', 'refs/heads/feature', 40, True)
 
@@ -34,7 +34,7 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             select('0.3.10', 'push', 'refs/tags/v0.3.9', 40)
         with self.assertRaises(ValueError):
-            select('0.3.10', 'push', 'refs/heads/master', 65535)
+            select('0.3.10', 'push', 'refs/heads/main', 65535)
 
     def fixture(self, root: Path) -> tuple[Path, dict]:
         archive: Path = root / ('SwiftEdit-windows-x64-' + 'a' * 12 + '.zip')

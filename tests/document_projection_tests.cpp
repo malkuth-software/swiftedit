@@ -6,6 +6,7 @@
 
 namespace gf = gui_forms;
 namespace se = swiftedit;
+namespace {
 void check(bool value, const char *message) {
     if (!value)
         throw std::runtime_error(message);
@@ -155,6 +156,7 @@ void verify_dense_labels(const std::filesystem::path &directory) {
           "Adjacent identical labels keep independent boundaries and refuse label interiors");
     check(session.text() == source && !session.dirty(), "Dense-label projection preserves every source byte");
 }
+} // namespace
 int main() {
     try {
         const std::filesystem::path directory = std::filesystem::temp_directory_path() /

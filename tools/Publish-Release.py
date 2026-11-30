@@ -25,8 +25,8 @@ def probe(arguments: list[str]) -> dict | None:
     return None
 
 
-def current_master(repository: str, revision: str) -> bool:
-    current: str = gh(['api', 'repos/' + repository + '/commits/master', '--jq', '.sha'])
+def current_main(repository: str, revision: str) -> bool:
+    current: str = gh(['api', 'repos/' + repository + '/commits/main', '--jq', '.sha'])
     return current == revision
 
 
@@ -44,9 +44,9 @@ def main() -> None:
     repository: str = gh(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'])
     if repository != 'malkuth-software/swiftedit':
         raise RuntimeError('Unexpected publication destination: ' + repository)
-    branch_publication: bool = os.environ.get('GITHUB_REF') == 'refs/heads/master'
-    if branch_publication and not current_master(repository, revision):
-        print('A newer master revision exists; retaining tested artifacts without publication.')
+    branch_publication: bool = os.environ.get('GITHUB_REF') == 'refs/heads/main'
+    if branch_publication and not current_main(repository, revision):
+        print('A newer main revision exists; retaining tested artifacts without publication.')
         return
     dependencies: dict = json.loads(Path('ci/dependencies.json').read_text(encoding='utf-8'))
     staging: Path = arguments.artifacts / 'publish'
@@ -104,8 +104,8 @@ def main() -> None:
     if published:
         print('Matching tested release already published; leaving it immutable.')
         return
-    if branch_publication and not current_master(repository, revision):
-        print('A newer master revision exists; leaving this release as a draft.')
+    if branch_publication and not current_main(repository, revision):
+        print('A newer main revision exists; leaving this release as a draft.')
         return
     gh(['release', 'edit', tag, '--repo', repository, '--draft=false', '--latest'])
 

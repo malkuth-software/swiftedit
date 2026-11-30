@@ -4,6 +4,7 @@
 #include <iostream>
 #include <stdexcept>
 
+namespace {
 void require(const bool condition, const char *message) {
     if (!condition)
         throw std::runtime_error(message);
@@ -17,6 +18,7 @@ void no_result(swiftedit::SessionCopy &copy) {
     }
     require(refused, "Unfinished copy must not expose partial bytes");
 }
+} // namespace
 int main() {
     try {
         using namespace swiftedit;

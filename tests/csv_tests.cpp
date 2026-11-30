@@ -1,6 +1,7 @@
 #include "csv.hpp"
 #include <iostream>
 #include <stdexcept>
+namespace {
 void check(bool b, const char *s) {
     if (!b)
         throw std::runtime_error(s);
@@ -37,6 +38,7 @@ void verify_dependency_depth() {
               "Refused excessive-depth conversion preserves the formula");
     }
 }
+} // namespace
 int main() {
     try {
         verify_dependency_depth();

@@ -14,7 +14,6 @@ void check(bool condition, const char *message) {
     if (!condition)
         throw std::runtime_error(message);
 }
-} // namespace
 void check_paged_word_wrap(const std::string &source, const std::size_t width) {
     swiftedit::TerminalBuffer buffer{};
     buffer.insert(source);
@@ -58,6 +57,7 @@ void check_paged_word_wrap(const std::string &source, const std::size_t width) {
     }
     check(session.text() == source, "Word wrapping must preserve original whitespace and source bytes");
 }
+} // namespace
 int main() {
     try {
         check_paged_word_wrap("one two three four five", 9);

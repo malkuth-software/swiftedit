@@ -7,6 +7,7 @@
 
 namespace gf = gui_forms;
 
+namespace {
 // CPU observations are diagnostic; hidden-dialog quietness is a regression gate.
 // Application::run owns native windows synchronously. Hooks
 // borrow this stack owner until run returns; the timer is stopped before close.
@@ -137,6 +138,7 @@ private:
     std::size_t ready_count_{}, phase_{};
     bool measuring_{}, complete_{};
 };
+} // namespace
 
 int main() {
     try {
