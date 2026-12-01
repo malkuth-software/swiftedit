@@ -1,0 +1,19 @@
+# check_std_rules allowance: existing findings, one line per rule and file.
+# Shrink-only: lower a count (or drop the line) as findings are fixed; never raise one.
+filesystem-save-load src/conflict.cpp 4
+filesystem-save-load src/decoded_paged_file.cpp 2
+filesystem-save-load src/decoded_paged_file.hpp 3
+filesystem-save-load src/document.cpp 5
+filesystem-save-load src/document.hpp 7
+numeric-text src/editor.cpp 1
+filesystem-save-load src/file_posix.cpp 7
+filesystem-save-load src/file_windows.cpp 14
+filesystem-save-load src/new_file_writer.hpp 2
+filesystem-save-load src/paged_file.hpp 2
+filesystem-save-load src/paged_posix.cpp 1
+filesystem-save-load src/paged_windows.cpp 1
+filesystem-save-load src/save_review.cpp 5
+filesystem-save-load src/save_review.hpp 4
+filesystem-save-load src/session.cpp 15
+numeric-text src/session.cpp 1
+filesystem-save-load src/session.hpp 9
