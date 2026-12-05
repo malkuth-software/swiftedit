@@ -39,6 +39,7 @@ jobs:
         run: |
           python3 -B -m unittest discover -s tests -p test_publication.py
           python3 -B -m unittest discover -s tests -p test_package_imports.py
+          python3 -B -m unittest discover -s tests -p test_windows_targets.py
       # The std:: weak-spots S1 rules with their shrink-only allowance
       # (tools/std_rules.toml).
       - name: Check the standard-library rules
@@ -52,27 +53,22 @@ jobs:
     needs: prepare
     strategy:
       fail-fast: false
+      # windows-arm64 (aarch64-pc-windows-msvc on windows-11-arm; owner,
+      # 2026-12-05, the windows-arm64 study D7) on checkpoint pull requests
+      # and dispatches that publish nothing, until it is green; it continues on error and
+      # needs a GUI.Forms pin (ci/dependencies.json) that builds the target.
       matrix:
-        include:
-          - runner: windows-2022
-            platform: windows-x64
-            shell: 'msys2 {0}'
-          - runner: macos-15
-            platform: macos-arm64
-            shell: bash
-          - runner: ubuntu-24.04
-            platform: linux-x64
-            shell: bash
-          - runner: ubuntu-24.04-arm
-            platform: linux-arm64
-            shell: bash
+        include: ${{ fromJSON(((github.event_name == 'workflow_dispatch' && inputs.publish != true) || startsWith(github.head_ref, 'checkpoint/')) && '[{"runner":"windows-2022","platform":"windows-x64","shell":"msys2 {0}"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"},{"runner":"windows-11-arm","platform":"windows-arm64","shell":"msys2 {0}"}]' || '[{"runner":"windows-2022","platform":"windows-x64","shell":"msys2 {0}"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"}]') }}
     runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.platform == 'windows-arm64' }}
     timeout-minutes: 60
     defaults:
       run:
         shell: ${{ matrix.shell }}
     env:
       SWIFTEDIT_RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      # The Windows target (GUI.Forms' own_runtime.py and toolchain file read it); empty but for windows-arm64.
+      HARNESS_WINDOWS_ARCH: ${{ matrix.platform == 'windows-arm64' && 'arm64' || '' }}
       CC: clang
       CXX: clang++
       OBJCXX: clang++
@@ -101,7 +97,7 @@ jobs:
         run: |
           # The MSYS2 git that builds later must see the checkouts' LF files as clean.
           git config --global core.autocrlf false
-          "$TOOLCHAIN_PYTHON" -B tools/prepare_dependencies.py --platform windows-x64 --restore-cache --fetch-only
+          "$TOOLCHAIN_PYTHON" -B tools/prepare_dependencies.py --platform ${{ matrix.platform }} --restore-cache --fetch-only
       - name: Restore GUI.Forms' published Windows toolchain
         if: runner.os == 'Windows'
         shell: bash

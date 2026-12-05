@@ -148,9 +148,9 @@ def windows_script(bundle: Path, installer: Path, version: str) -> str:
     return result
 
 
-def windows(bundle: Path, output: Path, scratch: Path) -> tuple[Path, str]:
+def windows(bundle: Path, output: Path, scratch: Path, platform: str = 'windows-x64') -> tuple[Path, str]:
     version: str = project_version()
-    installer: Path = output / ('SwiftEdit-' + version + '-windows-x64-setup.exe')
+    installer: Path = output / ('SwiftEdit-' + version + '-' + platform + '-setup.exe')
     script: Path = scratch / 'installer.nsi'
     script.write_text(windows_script(bundle, installer, version), encoding='utf-8')
     # Prefer official NSIS: the MSYS2 package has shipped mismatched plugin/stub architectures.
@@ -205,6 +205,8 @@ def macos(bundle: Path, output: Path, scratch: Path) -> tuple[Path, str]:
 
 # Debian's architecture name for each Linux platform (dpkg --print-architecture).
 DEBIAN_ARCHITECTURES: dict[str, str] = {'linux-x64': 'amd64', 'linux-arm64': 'arm64'}
+# x86_64- and aarch64-pc-windows-msvc (owner, 2026-12-05): separate packages, named by platform.
+WINDOWS_PLATFORMS: tuple[str, ...] = ('windows-x64', 'windows-arm64')
 
 
 def debian_control(version: str, architecture: str, dependencies: str) -> str:
@@ -283,8 +285,8 @@ def build_and_verify(bundle: Path, output: Path, platform: str) -> dict[str, str
     validation: str
     with tempfile.TemporaryDirectory(prefix='swiftedit-installer-', dir=output.parent) as temporary:
         scratch: Path = Path(temporary)
-        if platform == 'windows-x64':
-            installer, validation = windows(bundle, output, scratch)
+        if platform in WINDOWS_PLATFORMS:
+            installer, validation = windows(bundle, output, scratch, platform)
         elif platform == 'macos-arm64':
             installer, validation = macos(bundle, output, scratch)
         elif platform in DEBIAN_ARCHITECTURES:

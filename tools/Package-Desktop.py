@@ -128,7 +128,7 @@ def main() -> None:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, required=True)
     parser.add_argument('--sdk', type=Path, required=True)
-    parser.add_argument('--platform', choices=['windows-x64', 'linux-x64', 'linux-arm64'], required=True)
+    parser.add_argument('--platform', choices=['windows-x64', 'windows-arm64', 'linux-x64', 'linux-arm64'], required=True)
     parser.add_argument('--headless-only', action='store_true')
     parser.add_argument('--installer', action='store_true')
     arguments: argparse.Namespace = parser.parse_args()
@@ -137,7 +137,7 @@ def main() -> None:
     build: Path = arguments.build.resolve()
     verify_build_version(build)
     sdk: Path = arguments.sdk.resolve()
-    windows: bool = arguments.platform == 'windows-x64'
+    windows: bool = arguments.platform.startswith('windows-')
     revision: str = run(['git', 'rev-parse', 'HEAD']).strip()
     output: Path = build / 'dist'
     output.mkdir(exist_ok=True)
@@ -219,7 +219,9 @@ def main() -> None:
         'product': 'SwiftEdit', 'platform': arguments.platform, 'source_revision': revision,
         'sdk': json.loads((sdk / 'manifest.json').read_text(encoding='utf-8')),
         'startup': startup, 'terminal_cli': 'packaged help and command-session smoke passed',
-        'baseline': 'Windows x64 (tested Windows Server 2022)' if windows else 'Ubuntu 24.04 x64 / glibc 2.39 or newer',
+        'baseline': (('Windows arm64 (tested Windows 11 on GitHub windows-11-arm)' if arguments.platform == 'windows-arm64'
+                      else 'Windows x64 (tested Windows Server 2022)') if windows
+                     else 'Ubuntu 24.04 x64 / glibc 2.39 or newer'),
         'files': {}}
     hashes: dict[str, str] = {}
     item: Path

@@ -32,6 +32,33 @@
       }
     },
     {
+      "name": "windows-arm64",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/.build/native-windows-arm64/app",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/gui_forms/cmake/llvm22.cmake",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/.build/native-windows-arm64/sdk/gui-forms-sdk",
+        "CMAKE_C_COMPILER_LAUNCHER": "ccache",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "ccache",
+        "CMAKE_OBJCXX_COMPILER_LAUNCHER": "ccache",
+        "NOTEPAD_NATIVE_TESTS": "OFF",
+        "GUI_FORMS_WINDOWS_ARCH": "arm64"
+      },
+      "environment": {
+        "CCACHE_DIR": "${sourceDir}/.ccache",
+        "CCACHE_BASEDIR": "${sourceDir}",
+        "CCACHE_COMPILERCHECK": "content",
+        "PATH": "${sourceDir}/.build/native-windows-arm64/sdk/gui-forms-sdk/bin;$penv{PATH}",
+        "HARNESS_WINDOWS_ARCH": "arm64"
+      }
+    },
+    {
       "name": "linux-x64",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/.build/native-linux-x64/app",
@@ -112,6 +139,11 @@
       "jobs": 2
     },
     {
+      "name": "windows-arm64",
+      "configurePreset": "windows-arm64",
+      "jobs": 2
+    },
+    {
       "name": "linux-x64",
       "configurePreset": "linux-x64",
       "jobs": 2
@@ -131,6 +163,16 @@
     {
       "name": "windows-x64",
       "configurePreset": "windows-x64",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "timeout": 60
+      }
+    },
+    {
+      "name": "windows-arm64",
+      "configurePreset": "windows-arm64",
       "output": {
         "outputOnFailure": true
       },

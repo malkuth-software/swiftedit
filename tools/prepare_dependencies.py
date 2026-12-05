@@ -145,7 +145,8 @@ def prepare_lockstep(record: dict, platform: str) -> None:
 
 def main() -> None:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--platform', choices=['windows-x64', 'linux-x64', 'linux-arm64', 'macos-arm64'], required=True)
+    parser.add_argument('--platform', choices=['windows-x64', 'windows-arm64', 'linux-x64', 'linux-arm64', 'macos-arm64'],
+                        required=True)
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--restore-cache', action='store_true')
     parser.add_argument('--fetch-only', action='store_true')
