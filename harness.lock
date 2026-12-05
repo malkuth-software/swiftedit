@@ -5,4 +5,4 @@
 # Equals gui_forms/harness.lock at the merged GUI.Forms main commit 3b865142c (#498; unchanged since 6ebed1b4b, #496).
 [harness]
 repository = "malkuth-software/template_harness"
-commit = "56821b38f24769b276167d15fea8e3de85f79549"
+commit = "ac8a22e4542232a0e7b7cc36b5a31ca3c45d179e"
