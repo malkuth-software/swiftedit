@@ -10,3 +10,6 @@ __pycache__/
 /notes-*/
 /projects/
 /.ci/
+
+# The pinned toolchains the build fetches into the workspace.
+/.toolchain/
