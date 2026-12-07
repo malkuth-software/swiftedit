@@ -25,7 +25,7 @@ document, verifies the offset survives painting, checks selection preservation,
 toggles wrap and clears the source. macOS captures the scrolled document view.
 Provider tests separately exercise real thumb dragging and clipping.
 
-Local Windows LLVM 22 validation passed all 31 headless tests in 26.56 seconds.
+Local Windows LLVM 23 validation passed all 31 headless tests in 26.56 seconds.
 The native smoke executable rebuilt, the 152-file house-style spelling audit
 reported zero findings, and headless portable-package checks passed. No local
 desktop application was launched.

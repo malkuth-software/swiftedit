@@ -93,7 +93,7 @@ def restore_cache(platform: str, lock: dict) -> None:
 
 
 def prepare_runtime(gui: Path, jobs: str) -> None:
-    runtime: Path = ROOT / '.build/toolchain/llvm-22.1.8-macos14'
+    runtime: Path = ROOT / '.build/toolchain/llvm-23.1.7-macos14'
     os.environ['GUI_FORMS_LLVM_RUNTIME'] = str(runtime)
     validator: list[str] = [sys.executable, str(gui / 'tools/macos_runtime_manifest.py'), str(runtime)]
     check: subprocess.CompletedProcess = subprocess.run(validator, check=False)

@@ -364,7 +364,7 @@ if(NOTEPAD_BUILD_UI)
   install(FILES third_party/unicode/LICENSE.txt DESTINATION licenses RENAME Unicode.txt)
   install(FILES third_party/md4c/LICENSE.md DESTINATION licenses RENAME MD4C.md)
   # macOS runtime bundling at install. Under a runtime tree without the
-  # static archives, the toolchain (template_harness harness/cmake/llvm22.cmake)
+  # static archives, the toolchain (template_harness harness/cmake/llvm.cmake)
   # links libc++, libc++abi and libunwind shared, reached through an rpath into
   # that tree, which the copy on another Mac lacks. Install puts the terminal
   # and command-session programs into the bundle (as tools/Package-Mac.py

@@ -57,7 +57,7 @@ try {
     $sdkFingerprint = Get-SdkFingerprint
     $stamp = Join-Path $build 'sdk-fingerprint.txt'
     $nativeFlag = if ($NativeTests) { 'ON' } else { 'OFF' }
-    & "$Toolchain/cmake.exe" -S $repo -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DNOTEPAD_BUILD_UI=ON' "-DNOTEPAD_NATIVE_TESTS=$nativeFlag" "-DCMAKE_PREFIX_PATH=$GuiSdk" "-DCMAKE_TOOLCHAIN_FILE=$repo/gui_forms/cmake/llvm22.cmake" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache @archOptions
+    & "$Toolchain/cmake.exe" -S $repo -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DNOTEPAD_BUILD_UI=ON' "-DNOTEPAD_NATIVE_TESTS=$nativeFlag" "-DCMAKE_PREFIX_PATH=$GuiSdk" "-DCMAKE_TOOLCHAIN_FILE=$repo/gui_forms/cmake/llvm.cmake" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache @archOptions
     if ($LASTEXITCODE) { throw 'Configure failed' }
     & "$Toolchain/cmake.exe" --build $build --parallel 2
     if ($LASTEXITCODE) { throw 'Build failed' }

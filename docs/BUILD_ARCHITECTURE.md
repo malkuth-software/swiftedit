@@ -3,7 +3,7 @@
 Compared with PlaySuite `origin/main` at `80f5ba8` on 2026-10-07, especially
 `applications.yml`, `restore_toolkit_cache.py` and the public CMake targets.
 SwiftEdit now uses the same reviewed GUI.Forms source pin, `e589142`, and its
-LLVM 22 contract. `ci/dependencies.json` is the authoritative full-revision and
+LLVM 23 contract. `ci/dependencies.json` is the authoritative full-revision and
 archive-digest lock. SwiftEdit no longer consumes the File Manager picker:
 Open and Save As use GUI.Forms' host file dialogs. The measurements below are
 the 2026-10-07 record and name the picker as it was then.
@@ -13,7 +13,7 @@ the 2026-10-07 record and name the picker as it was then.
 - GUI.Forms is checked out at `gui_forms/`, with its build at
   `.build/native-<platform>/gui-forms/`. This matches the provider cache layout.
 - All components use named `clang`/`clang++` drivers, the provider's
-  `cmake/llvm22.cmake`, and ccache with a workspace base directory and compiler
+  `cmake/llvm.cmake`, and ccache with a workspace base directory and compiler
   content checking. Windows uses CLANG64, not the previous GCC/MINGW64 packages.
 - The published cache archive digest, repository, revision and platform are
   checked before extraction. Path and link checks precede writes. An unavailable
@@ -70,7 +70,7 @@ code generation between the remaining links.
 
 ## Measured local validation
 
-Windows x64, Clang 22.1.8, Release, two jobs, 2026-10-07:
+Windows x64, Clang 23.1.7, Release, two jobs, 2026-10-07:
 
 - The pinned GUI.Forms and picker compiled and installed successfully.
 - An unchanged application build reported `ninja: no work to do`, taking

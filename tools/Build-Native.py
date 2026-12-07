@@ -37,7 +37,7 @@ def sha256(path: Path) -> str:
 def gui_forms_toolchain() -> list[str]:
     """The pinned GUI.Forms' toolchain options for this host.
 
-    Linux and macOS: gui_forms/cmake/llvm22.cmake. Windows: x86_64-pc-windows-msvc
+    Linux and macOS: gui_forms/cmake/llvm.cmake. Windows: x86_64-pc-windows-msvc
     on STXlib's own runtime (GUI.Forms 1.0.6; no MinGW), whose three locations
     gui_forms/tools/own_runtime.py build sets in the environment. GUI.Forms'
     tools/toolkit_configure.py chooses, so SwiftEdit configures as the SDK did.
@@ -76,7 +76,7 @@ def sanitizer_configuration(platform: str) -> list[str]:
                           '-DCMAKE_C_FLAGS_RELWITHDEBINFO=' + SANITIZER_BUILD_TYPE_FLAGS,
                           '-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=' + SANITIZER_BUILD_TYPE_FLAGS]
     if platform == 'macos-arm64':
-        # llvm22.cmake keeps the pinned libc++ flags in CMAKE_<LANG>_FLAGS_INIT,
+        # llvm.cmake keeps the pinned libc++ flags in CMAKE_<LANG>_FLAGS_INIT,
         # which a command-line CMAKE_<LANG>_FLAGS would replace; the
         # environment joins them instead, at a tree's first configure.
         options.append('-DCMAKE_OBJCXX_FLAGS_RELWITHDEBINFO=' + SANITIZER_BUILD_TYPE_FLAGS)
@@ -144,7 +144,7 @@ def main() -> None:
         toolchain = gui_forms_toolchain()
         os.environ['CCACHE_DIR'] = str(Path('.ccache').resolve())
         if arguments.platform == 'macos-arm64':
-            os.environ['GUI_FORMS_LLVM_RUNTIME'] = str(Path('.build/toolchain/llvm-22.1.8-macos14').resolve())
+            os.environ['GUI_FORMS_LLVM_RUNTIME'] = str(Path('.build/toolchain/llvm-23.1.7-macos14').resolve())
         # The SDK prefix carries the stx packages beside GUI.Forms.
         prefix = str(gui)
     lock: dict = {'provider_revision': manifest['provider_revision']}
