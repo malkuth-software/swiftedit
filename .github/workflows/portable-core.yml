@@ -14,7 +14,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [windows-2022, macos-26, ubuntu-24.04]
+        # No windows-2022: CMake's default there is Visual C++ with the Windows
+        # SDK, which no SwiftEdit build may use (owner ruling, 2026-11-24);
+        # native-builds.yml compiles these sources for Windows on STXlib's own
+        # runtime.
+        runner: [macos-26, ubuntu-24.04]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:

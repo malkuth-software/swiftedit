@@ -206,6 +206,12 @@ jobs:
       - name: Compile SwiftEdit
         id: compile
         run: ${{ inputs.run_tests && runner.os == 'Linux' && 'xvfb-run -a' || '' }} python -B tools/Build-Native.py --platform ${{ matrix.platform }} ${{ !inputs.run_tests && '--build-only' || '' }} --jobs 4
+      # The build read only the own runtime: its #include search list, every
+      # link command and link map, and every program's and DLL's imports
+      # (Windows system DLLs and ucrtbase only).
+      - name: Prove the Windows build read only the own runtime
+        if: runner.os == 'Windows'
+        run: python gui_forms/tools/own_runtime.py evidence --build .build/native-${{ matrix.platform }}/app --dlls .build/native-${{ matrix.platform }}/app
       - name: Report compiler cache statistics
         if: always()
         run: |
