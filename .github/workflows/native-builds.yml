@@ -116,11 +116,9 @@ jobs:
       - name: Install Linux LLVM 23 and native libraries
         if: runner.os == 'Linux'
         run: |
-          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o "$RUNNER_TEMP/llvm-key.asc"
-          sudo install -m 0644 "$RUNNER_TEMP/llvm-key.asc" /usr/share/keyrings/apt-llvm.asc
-          echo 'deb [signed-by=/usr/share/keyrings/apt-llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main' | sudo tee /etc/apt/sources.list.d/llvm-23.list
+          python3 template_harness/harness/linux_llvm.py install
           sudo apt-get update
-          sudo apt-get install -y clang-23 lld-23 cmake ninja-build generate-ninja ccache pkg-config libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libatk1.0-dev libatk-bridge2.0-dev xvfb xauth patchelf dpkg-dev
+          sudo apt-get install -y cmake ninja-build generate-ninja ccache pkg-config libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libatk1.0-dev libatk-bridge2.0-dev xvfb xauth patchelf dpkg-dev
           echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
       - name: Fetch pinned providers and import verified GUI.Forms cache
         if: runner.os != 'Windows'
@@ -130,7 +128,7 @@ jobs:
       # GUI.Forms links the harness's static LLVM 23.1.7 runtime on Linux (one
       # module, GUI.Forms 2026-11-15; gui_forms/cmake/llvm.cmake refuses a
       # build without GUI_FORMS_LLVM_RUNTIME): restore it, or build it with the
-      # packages' clang 23 as GUI.Forms' own CI does.
+      # pinned LLVM 23.1.7 release archive's clang, as GUI.Forms' own CI does.
       - name: Select the Linux LLVM runtime
         id: linux-runtime
         if: runner.os == 'Linux'
