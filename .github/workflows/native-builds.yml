@@ -52,7 +52,7 @@ jobs:
         include:
           - runner: windows-2022
             platform: windows-x64
-            shell: 'msys2 {0}'
+            shell: bash
           - runner: macos-15
             platform: macos-arm64
             shell: bash
@@ -77,36 +77,29 @@ jobs:
       CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v4
-      # Windows builds with GUI.Forms' published CLANG64 toolchain (LLVM
-      # 22.1.8, with the same packages SwiftEdit installed before); the MSYS2
-      # mirrors carry only the current LLVM. Restoring it needs Python 3.14
-      # (stdlib zstd) and the pinned GUI.Forms tools, so on Windows the
-      # providers are fetched first, from bash, before any msys2 step.
+      # Windows builds with the tools template_harness pins (harness/
+      # windows_toolchain.json: LLVM 22.1.8's, CMake's, Ninja's and ccache's own
+      # release archives, checked by sha256), restored onto PATH by its
+      # windows-tools action from the checkout prepare_dependencies.py makes at
+      # template_harness/; every step runs on the runner's Git Bash.
       - uses: actions/setup-python@v5
-        id: toolchain-python
         if: runner.os == 'Windows'
         with:
-          python-version: '3.14'
-          update-environment: false
+          python-version: '3.12'
       - name: Fetch pinned providers and import verified GUI.Forms cache on Windows
         if: runner.os == 'Windows'
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TOOLCHAIN_PYTHON: ${{ steps.toolchain-python.outputs.python-path }}
         run: |
-          # The MSYS2 git that builds later must see the checkouts' LF files as clean.
+          # Git sees the checkouts' LF files as clean.
           git config --global core.autocrlf false
-          "$TOOLCHAIN_PYTHON" -B tools/prepare_dependencies.py --platform windows-x64 --restore-cache --fetch-only
-      - name: Restore GUI.Forms' published Windows toolchain
+          python -B tools/prepare_dependencies.py --platform windows-x64 --restore-cache --fetch-only
+      - name: Restore the pinned Windows tools
         if: runner.os == 'Windows'
-        shell: bash
+        uses: ./template_harness/.github/actions/windows-tools
         env:
-          GH_TOKEN: ${{ github.token }}
-          TOOLCHAIN_PYTHON: ${{ steps.toolchain-python.outputs.python-path }}
-        # The harness reads the toolchain from its project file's [toolchain]
-        # repository: GUI.Forms' own releases.
-        run: '"$TOOLCHAIN_PYTHON" gui_forms/tools/windows_toolchain.py restore'
+          HARNESS_WORKSPACE: ${{ github.workspace }}
+          HARNESS_PROJECT: ${{ github.workspace }}/template_harness/projects/swiftedit.toml
       - name: Install macOS LLVM 22
         if: runner.os == 'macOS'
         run: |
@@ -195,12 +188,12 @@ jobs:
             swiftedit-llvm22-v1-${{ matrix.platform }}-
       - name: Configure compiler cache
         run: |
-          cache_dir="$PWD/.ccache"
           cache_base="$PWD"
-          if command -v cygpath >/dev/null; then
-            cache_dir="$(cygpath -m "$cache_dir")"
-            cache_base="$(cygpath -m "$cache_base")"
+          if [ "$RUNNER_OS" = Windows ]; then
+            # As Windows programs read it (D:/a/x), not as Git Bash spells it (/d/a/x).
+            cache_base="$(pwd -W)"
           fi
+          cache_dir="$cache_base/.ccache"
           echo "CCACHE_DIR=$cache_dir" >> "$GITHUB_ENV"
           echo "CCACHE_BASEDIR=$cache_base" >> "$GITHUB_ENV"
           echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"

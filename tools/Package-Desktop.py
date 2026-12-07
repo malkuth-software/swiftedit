@@ -50,9 +50,10 @@ def windows_programs_only(executables: list[Path]) -> None:
     GUI.Forms, the codecs and the LLVM runtimes are linked into each program,
     so nothing is copied beside it; a non-system import fails the package.
     """
-    tool: str | None = shutil.which('objdump')
+    # llvm-objdump first: a bare objdump on PATH can be the runner's MinGW binutils.
+    tool: str | None = shutil.which('llvm-objdump') or shutil.which('objdump')
     if tool is None:
-        raise RuntimeError('objdump is required for dependency inspection')
+        raise RuntimeError('llvm-objdump (or objdump) is required for dependency inspection')
     system: Path = Path(os.environ['WINDIR']) / 'System32'
     failures: list[str] = []
     binary: Path
@@ -176,7 +177,9 @@ def main() -> None:
         if notices.is_dir():
             shutil.copytree(notices, root / 'licenses' / component)
     if windows:
-        compiler: str | None = shutil.which('objdump')
+        # The compiler's own tree (the pinned LLVM), never a MinGW objdump's, whose notices name
+        # runtimes the program does not link.
+        compiler: str | None = shutil.which('llvm-objdump')
         if compiler is None:
             raise RuntimeError('Compiler tools unavailable')
         license_root: Path = Path(compiler).parent.parent / 'share/licenses'
