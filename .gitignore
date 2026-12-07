@@ -10,3 +10,6 @@ __pycache__/
 /notes-*/
 /projects/
 /.ci/
+
+# template_harness restores its pinned tools under the workspace (harness/restore_local.py, windows_toolchain.py).
+.toolchain/
