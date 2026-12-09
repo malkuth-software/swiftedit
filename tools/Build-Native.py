@@ -37,7 +37,7 @@ def sha256(path: Path) -> str:
 def gui_forms_toolchain() -> list[str]:
     """The pinned GUI.Forms' toolchain options for this host.
 
-    Linux and macOS: gui_forms/cmake/llvm22.cmake. Windows: x86_64-pc-windows-msvc
+    Linux and macOS: gui_forms/cmake/llvm.cmake. Windows: x86_64-pc-windows-msvc
     on STXlib's own runtime (GUI.Forms 1.0.6; no MinGW), whose three locations
     gui_forms/tools/own_runtime.py build sets in the environment. GUI.Forms'
     tools/toolkit_configure.py chooses, so SwiftEdit configures as the SDK did.
@@ -66,7 +66,7 @@ SANITIZER_BUILD_TYPE_FLAGS: str = '-O2 -gline-tables-only -DNDEBUG'
 
 def sanitizer_configuration(platform: str) -> list[str]:
     """CMake options for the sanitized tree; sets the sanitizer runtime options in this process's environment."""
-    detect_leaks: str = '0' if platform == 'windows-x64' else '1'
+    detect_leaks: str = '0' if platform.startswith('windows-') else '1'
     os.environ['ASAN_OPTIONS'] = 'detect_leaks=' + detect_leaks + ':halt_on_error=1:abort_on_error=0:print_summary=1'
     os.environ['UBSAN_OPTIONS'] = 'print_stacktrace=1:halt_on_error=1:print_summary=1'
     if detect_leaks == '1':
@@ -76,7 +76,7 @@ def sanitizer_configuration(platform: str) -> list[str]:
                           '-DCMAKE_C_FLAGS_RELWITHDEBINFO=' + SANITIZER_BUILD_TYPE_FLAGS,
                           '-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=' + SANITIZER_BUILD_TYPE_FLAGS]
     if platform == 'macos-arm64':
-        # llvm22.cmake keeps the pinned libc++ flags in CMAKE_<LANG>_FLAGS_INIT,
+        # llvm.cmake keeps the pinned libc++ flags in CMAKE_<LANG>_FLAGS_INIT,
         # which a command-line CMAKE_<LANG>_FLAGS would replace; the
         # environment joins them instead, at a tree's first configure.
         options.append('-DCMAKE_OBJCXX_FLAGS_RELWITHDEBINFO=' + SANITIZER_BUILD_TYPE_FLAGS)
@@ -93,7 +93,8 @@ def sanitizer_configuration(platform: str) -> list[str]:
 
 def main() -> None:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--platform', choices=['macos-arm64', 'windows-x64', 'linux-x64', 'linux-arm64'], required=True)
+    parser.add_argument('--platform', choices=['macos-arm64', 'windows-x64', 'windows-arm64', 'linux-x64', 'linux-arm64'],
+                        required=True)
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--installers', action='store_true')
     phase: argparse._MutuallyExclusiveGroup = parser.add_mutually_exclusive_group()
@@ -106,6 +107,9 @@ def main() -> None:
     arguments: argparse.Namespace = parser.parse_args()
     if arguments.jobs < 1:
         parser.error('--jobs must be positive')
+    if arguments.platform.startswith('windows-'):
+        # The Windows target for GUI.Forms' toolkit_configure.py and toolchain file (x64 or arm64).
+        os.environ['HARNESS_WINDOWS_ARCH'] = arguments.platform.removeprefix('windows-')
     if arguments.sanitize and (arguments.installers or arguments.test_package_only or arguments.package_only):
         parser.error('a sanitized build is tested, never packaged')
     # SWIFTEDIT_LOCKSTEP (local builds only; tools/prepare_dependencies.py)
@@ -140,7 +144,7 @@ def main() -> None:
         toolchain = gui_forms_toolchain()
         os.environ['CCACHE_DIR'] = str(Path('.ccache').resolve())
         if arguments.platform == 'macos-arm64':
-            os.environ['GUI_FORMS_LLVM_RUNTIME'] = str(Path('.build/toolchain/llvm-22.1.8-macos14').resolve())
+            os.environ['GUI_FORMS_LLVM_RUNTIME'] = str(Path('.build/toolchain/llvm-23.1.7-macos14').resolve())
         # The SDK prefix carries the stx packages beside GUI.Forms.
         prefix = str(gui)
     lock: dict = {'provider_revision': manifest['provider_revision']}

@@ -363,6 +363,53 @@ if(NOTEPAD_BUILD_UI)
   install(DIRECTORY "${GUIForms_FONT_DIR}/" DESTINATION licenses/fonts)
   install(FILES third_party/unicode/LICENSE.txt DESTINATION licenses RENAME Unicode.txt)
   install(FILES third_party/md4c/LICENSE.md DESTINATION licenses RENAME MD4C.md)
+  # macOS runtime bundling at install. Under a runtime tree without the
+  # static archives, the toolchain (template_harness harness/cmake/llvm.cmake)
+  # links libc++, libc++abi and libunwind shared, reached through an rpath into
+  # that tree, which the copy on another Mac lacks. Install puts the terminal
+  # and command-session programs into the bundle (as tools/Package-Mac.py
+  # does), copies the runtime libraries into Contents/Frameworks with
+  # fixup_bundle, which points every load path there and drops the rpath into
+  # the build machine's tree, and signs the bundle ad hoc, since fixup_bundle's
+  # edits void the linker's signature. Under a static runtime fixup_bundle
+  # finds nothing to copy, and only the signing remains.
+  if(APPLE)
+    if(DEFINED _harness_runtime)
+      set(swiftedit_runtime_default "${_harness_runtime}/lib")
+    elseif(DEFINED ENV{GUI_FORMS_LLVM_RUNTIME})
+      set(swiftedit_runtime_default "$ENV{GUI_FORMS_LLVM_RUNTIME}/lib")
+    elseif(DEFINED ENV{HARNESS_LLVM_RUNTIME})
+      set(swiftedit_runtime_default "$ENV{HARNESS_LLVM_RUNTIME}/lib")
+    else()
+      set(swiftedit_runtime_default "")
+    endif()
+    set(SWIFTEDIT_MACOS_RUNTIME_LIB_DIR "${swiftedit_runtime_default}"
+        CACHE PATH "Directory holding the shared libc++ runtime that install copies into SwiftEdit.app")
+    install(PROGRAMS "$<TARGET_FILE:swiftedit-terminal>" DESTINATION SwiftEdit.app/Contents/MacOS
+            RENAME SwiftEdit-terminal)
+    install(PROGRAMS "$<TARGET_FILE:swiftedit-cli>" DESTINATION SwiftEdit.app/Contents/MacOS)
+    install(CODE "
+      set(swiftedit_app \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/SwiftEdit.app\")
+      # fixup_bundle compares absolute paths; cmake --install --prefix may be relative.
+      get_filename_component(swiftedit_app \"\${swiftedit_app}\" ABSOLUTE)
+      set(swiftedit_helpers \"\${swiftedit_app}/Contents/MacOS/SwiftEdit-terminal;\${swiftedit_app}/Contents/MacOS/swiftedit-cli\")
+      include(BundleUtilities)
+      fixup_bundle(\"\${swiftedit_app}\" \"\${swiftedit_helpers}\" \"${SWIFTEDIT_MACOS_RUNTIME_LIB_DIR}\")
+      # fixup_bundle deletes every rpath, the target's own INSTALL_RPATH too;
+      # the load paths it wrote already name the bundle, and the rpath is
+      # restored for anything reached through @rpath.
+      foreach(swiftedit_program IN ITEMS \"\${swiftedit_app}/Contents/MacOS/SwiftEdit\" LISTS swiftedit_helpers)
+        execute_process(COMMAND install_name_tool -add_rpath @executable_path/../Frameworks \"\${swiftedit_program}\"
+                        COMMAND_ERROR_IS_FATAL ANY)
+      endforeach()
+      file(GLOB swiftedit_frameworks \"\${swiftedit_app}/Contents/Frameworks/*.dylib\")
+      foreach(swiftedit_code IN LISTS swiftedit_frameworks swiftedit_helpers)
+        execute_process(COMMAND codesign --force --sign - \"\${swiftedit_code}\" COMMAND_ERROR_IS_FATAL ANY)
+      endforeach()
+      execute_process(COMMAND codesign --force --sign - \"\${swiftedit_app}\" COMMAND_ERROR_IS_FATAL ANY)
+      execute_process(COMMAND codesign --verify --deep --strict \"\${swiftedit_app}\" COMMAND_ERROR_IS_FATAL ANY)
+    ")
+  endif()
 endif()
 
 add_executable(swiftedit-text-copy-bench tests/text_copy_bench.cpp)
@@ -380,7 +427,10 @@ swiftedit_merge_test_programs()
 if(NOTEPAD_BUILD_UI)
   add_custom_target(swiftedit-app DEPENDS notepad swiftedit-terminal swiftedit-cli)
   find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
-  if(WIN32)
+  if(WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
+    # aarch64-pc-windows-msvc: GUI.Forms' toolchain file sets the processor from its target.
+    set(swiftedit_platform windows-arm64)
+  elseif(WIN32)
     set(swiftedit_platform windows-x64)
   elseif(APPLE)
     set(swiftedit_platform macos-arm64)

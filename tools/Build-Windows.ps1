@@ -1,13 +1,20 @@
 param(
+    # The Windows target (x86_64- or aarch64-pc-windows-msvc): HARNESS_WINDOWS_ARCH, else x64.
+    [ValidateSet('x64', 'arm64')]
+    [string]$Arch = $(if ($env:HARNESS_WINDOWS_ARCH) { $env:HARNESS_WINDOWS_ARCH } else { 'x64' }),
     [string]$Toolchain = $(if ($env:SWIFTEDIT_TOOLCHAIN) { $env:SWIFTEDIT_TOOLCHAIN } else { Split-Path (Get-Command clang -ErrorAction Stop).Source }),
-    [string]$GuiSdk = (Join-Path $PSScriptRoot '../.build/native-windows-x64/sdk/gui-forms-sdk'),
+    [string]$GuiSdk = (Join-Path $PSScriptRoot "../.build/native-windows-$Arch/sdk/gui-forms-sdk"),
     [string]$BuildDirectory = '',
     [string]$StageDirectory = '',
     [switch]$NativeTests
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-$build = if ($BuildDirectory) { [IO.Path]::GetFullPath($BuildDirectory) } else { Join-Path $repo '.build/native-windows-x64/app' }
+$build = if ($BuildDirectory) { [IO.Path]::GetFullPath($BuildDirectory) } else { Join-Path $repo ".build/native-windows-$Arch/app" }
+# GUI.Forms' tools and toolchain file read the target from here.
+$env:HARNESS_WINDOWS_ARCH = $Arch
+# windows-x64 configures as before; another target is named.
+$archOptions = @(if ($Arch -ne 'x64') { "-DGUI_FORMS_WINDOWS_ARCH=$Arch" })
 $stage = if ($StageDirectory) { [IO.Path]::GetFullPath($StageDirectory) } else { Join-Path $repo 'dist/SwiftEdit' }
 $env:PATH = "$Toolchain;$GuiSdk/bin;$env:PATH"
 function Assert-NotRunning([string]$directory) {
@@ -42,7 +49,7 @@ Push-Location -LiteralPath $repo
 try {
     Assert-NotRunning $build
     Assert-NotRunning $stage
-    & "$Toolchain/python.exe" -B tools/prepare_dependencies.py --platform windows-x64
+    & "$Toolchain/python.exe" -B tools/prepare_dependencies.py --platform "windows-$Arch"
     if ($LASTEXITCODE) { throw 'Dependency build failed' }
     $env:CCACHE_DIR = Join-Path $repo '.ccache'
     $env:CCACHE_BASEDIR = $repo
@@ -50,7 +57,7 @@ try {
     $sdkFingerprint = Get-SdkFingerprint
     $stamp = Join-Path $build 'sdk-fingerprint.txt'
     $nativeFlag = if ($NativeTests) { 'ON' } else { 'OFF' }
-    & "$Toolchain/cmake.exe" -S $repo -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DNOTEPAD_BUILD_UI=ON' "-DNOTEPAD_NATIVE_TESTS=$nativeFlag" "-DCMAKE_PREFIX_PATH=$GuiSdk" "-DCMAKE_TOOLCHAIN_FILE=$repo/gui_forms/cmake/llvm22.cmake" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+    & "$Toolchain/cmake.exe" -S $repo -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DNOTEPAD_BUILD_UI=ON' "-DNOTEPAD_NATIVE_TESTS=$nativeFlag" "-DCMAKE_PREFIX_PATH=$GuiSdk" "-DCMAKE_TOOLCHAIN_FILE=$repo/gui_forms/cmake/llvm.cmake" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache @archOptions
     if ($LASTEXITCODE) { throw 'Configure failed' }
     & "$Toolchain/cmake.exe" --build $build --parallel 2
     if ($LASTEXITCODE) { throw 'Build failed' }

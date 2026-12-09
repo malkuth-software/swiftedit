@@ -67,15 +67,15 @@ This is not a claim that the full expanded product is finished.
 
 ## Build and run
 
-SwiftEdit follows the standalone GUI.Forms / PlaySuite LLVM 22 build contract.
+SwiftEdit follows the standalone GUI.Forms / PlaySuite LLVM 23 build contract.
 The exact GUI.Forms revision and published compiler-cache hashes are recorded
 in `ci/dependencies.json`.
 
-Install LLVM 22.1.x, CMake 3.25+, Ninja, ccache, Python 3.12+, Git and GitHub CLI.
-Windows uses LLVM's own 22.1.8 windows-msvc release archive (the tools
+Install LLVM 23.1.x, CMake 3.25+, Ninja, ccache, Python 3.12+, Git and GitHub CLI.
+Windows uses LLVM's own 23.1.7 windows-msvc release archive (the tools
 template_harness pins in `harness/windows_toolchain.json`); put its `bin` directory on PATH. macOS uses
-Homebrew `llvm@22`, with the provider's verified LLVM runtime for macOS 14.
-Linux uses LLVM 22 and the X11/ATK dependencies listed in the native workflow.
+Homebrew `llvm@23`, with the provider's verified LLVM runtime for macOS 14.
+Linux uses LLVM 23 and the X11/ATK dependencies listed in the native workflow.
 
 ```sh
 python -B tools/prepare_dependencies.py --platform windows-x64 --restore-cache

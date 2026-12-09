@@ -68,7 +68,7 @@ its prep branch is built against this one (`-DSWIFTEDIT_SOURCE_DIR`).
      Windows and Linux packages follow the dependency closure, which now holds no first-party library.
    - **D15:** `main` sets `LC_CTYPE` from the environment on Linux, with the `std-rules: allow(locale-change)`
      marker.
-   - **Static libc++ on Linux** (66556d959) comes through GUI.Forms' `cmake/llvm22.cmake`, which Build-Native
+   - **Static libc++ on Linux** (66556d959) comes through GUI.Forms' `cmake/llvm.cmake`, which Build-Native
      already passes.
    - **Checked, nothing to change:** no SwiftEdit class derives from one of cp33's final classes, and no override is
      of a function cp33 made final. `WheelPhase` is appended last; SwiftEdit's own scroll views (CSV, Markdown,
@@ -199,7 +199,7 @@ Left for later: a description naming the flagged positions in the editor's node.
 python3 -B tools/build_sdk.py --target macos-arm64 --prefix <sdk> --features all
 # SwiftEdit against it:
 cmake -S <swiftedit> -B <swiftedit>/build -G Ninja \
-  -DCMAKE_PREFIX_PATH=<sdk> -DCMAKE_CXX_COMPILER=<llvm22>/bin/clang++
+  -DCMAKE_PREFIX_PATH=<sdk> -DCMAKE_CXX_COMPILER=<llvm23>/bin/clang++
 cmake --build <swiftedit>/build -j5
 ctest --test-dir <swiftedit>/build --output-on-failure
 ```

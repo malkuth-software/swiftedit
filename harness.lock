@@ -6,4 +6,4 @@
 # main commit whose gui_forms/harness.lock names it.
 [harness]
 repository = "malkuth-software/template_harness"
-commit = "4c5dfd15c555d249b77e0139a69912099aceaf12"
+commit = "4d387edeb8461e95c6f2f057a9ce6dbdd6539e16"

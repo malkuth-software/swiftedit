@@ -1,11 +1,6 @@
 {
   "repository": "malkuth-software/gui_forms",
-  "revision": "9eac1f3f537060954e7fdda6c2bab0d47dfbf872",
+  "revision": "612c5bb578dea35a765d29ad30514f576cb73223",
   "pin_note": "The one place the GUI.Forms pin is written. The pin is a GUI.Forms commit on GitHub: the checkpoint under test, then its merged main commit; harness.lock must then equal gui_forms/harness.lock at that commit. Add a platform's digest under cache_sha256 to import its published compiler cache (release build-<revision>); a platform without one compiles from source. SwiftEdit builds the GUI.Forms SDK with its own tools/build_sdk.py --features all; the stx packages (stx_rtf2md among them) come from stx at GUI.Forms' stx.lock commit and install into the same prefix. Its tools forward to template_harness, which prepare_dependencies.py checks out at template_harness/ at the commit harness.lock pins.",
-  "cache_sha256": {
-    "linux-arm64": "2b6373c270d83123a142cf4593d0f7826c296cc98e21b1d45b1e790eb950070f",
-    "linux-x64": "7e7defa1c07ebfdb91718085d420f0f2fc6f0094fb9bc0973ec74e9f3e4df696",
-    "macos-arm64": "5454249b484096c3905bcfb3095a6cd9afd48e9743f22d062fb02b080e3d427f",
-    "windows-x64": "3092e272a764ba427cda49d501b1a6da0b3cf025a943d1c0f4a87f1e7a34ab7a"
-  }
+  "cache_sha256": {}
 }
