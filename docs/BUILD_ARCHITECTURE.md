@@ -14,7 +14,8 @@ the 2026-10-07 record and name the picker as it was then.
   `.build/native-<platform>/gui-forms/`. This matches the provider cache layout.
 - All components use named `clang`/`clang++` drivers, the provider's
   `cmake/llvm22.cmake`, and ccache with a workspace base directory and compiler
-  content checking. Windows uses CLANG64, not the previous GCC/MINGW64 packages.
+  content checking. Windows uses LLVM's own release archive
+  (template_harness `windows_toolchain.json`), with no MSYS2 or MinGW packages.
 - The published cache archive digest, repository, revision and platform are
   checked before extraction. Path and link checks precede writes. An unavailable
   download permits source compilation; a mismatched payload is an error.

@@ -2,7 +2,8 @@
 # GUI.Forms pin's gui_forms/harness.lock: GUI.Forms' tools forward to the
 # harness checked out beside it (template_harness/ at this root), and
 # tools/prepare_dependencies.py refuses a mismatch.
-# Equals gui_forms/harness.lock at the merged GUI.Forms main commit 3b865142c (#498; unchanged since 6ebed1b4b, #496).
+# template_harness main after #35 (the MSYS2-free Windows tools); GUI.Forms' pin must move to a
+# main commit whose gui_forms/harness.lock names it.
 [harness]
 repository = "malkuth-software/template_harness"
-commit = "56821b38f24769b276167d15fea8e3de85f79549"
+commit = "4c5dfd15c555d249b77e0139a69912099aceaf12"

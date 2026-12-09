@@ -72,7 +72,8 @@ The exact GUI.Forms revision and published compiler-cache hashes are recorded
 in `ci/dependencies.json`.
 
 Install LLVM 22.1.x, CMake 3.25+, Ninja, ccache, Python 3.12+, Git and GitHub CLI.
-Windows uses MSYS2 **CLANG64**; put its `bin` directory on PATH. macOS uses
+Windows uses LLVM's own 22.1.8 windows-msvc release archive (the tools
+template_harness pins in `harness/windows_toolchain.json`); put its `bin` directory on PATH. macOS uses
 Homebrew `llvm@22`, with the provider's verified LLVM runtime for macOS 14.
 Linux uses LLVM 22 and the X11/ATK dependencies listed in the native workflow.
 
