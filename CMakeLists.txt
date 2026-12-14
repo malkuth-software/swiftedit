@@ -245,11 +245,6 @@ if(NOTEPAD_BUILD_UI)
   if(APPLE)
     add_executable(notepad MACOSX_BUNDLE src/main.cpp)
     set_target_properties(notepad PROPERTIES
-      MACOSX_BUNDLE_GUI_IDENTIFIER com.malkuthsoft.swiftedit
-      MACOSX_BUNDLE_BUNDLE_NAME SwiftEdit
-      MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-      MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
-    set_target_properties(notepad PROPERTIES
       BUILD_RPATH "@executable_path/../Frameworks"
       INSTALL_RPATH "@executable_path/../Frameworks"
       BUILD_WITH_INSTALL_RPATH TRUE)
@@ -257,6 +252,14 @@ if(NOTEPAD_BUILD_UI)
     add_executable(notepad WIN32 src/main.cpp)
   endif()
   set_target_properties(notepad PROPERTIES OUTPUT_NAME SwiftEdit)
+  # SwiftEdit's identity (GUI.Forms application identity) from the one icon
+  # file: on Windows the ICON, VERSIONINFO and manifest resources, on macOS
+  # the .icns and the Info.plist keys, on Linux the .desktop file and icon
+  # sizes, and the icon every window shows. Registers
+  # notepad_application_identity.
+  gui_forms_application_identity(notepad
+    NAME "SwiftEdit" ID com.malkuthsoft.swiftedit VERSION ${PROJECT_VERSION} VENDOR "Malkuth Software"
+    ICON assets/app-icon.svg DESCRIPTION "Text editor" CATEGORIES "Utility;TextEditor;")
   # The main window is a form document, generated into swiftedit::MainWindow;
   # the editor control it holds is an application type. The theme package is
   # embedded and checked against the form.
