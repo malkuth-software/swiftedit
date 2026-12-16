@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   prepare:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
@@ -59,7 +59,7 @@ jobs:
       # needs a GUI.Forms pin (ci/dependencies.json) that builds the target.
       matrix:
         include: ${{ fromJSON(((github.event_name == 'workflow_dispatch' && inputs.publish != true) || startsWith(github.head_ref, 'checkpoint/')) && '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"},{"runner":"windows-11-arm","platform":"windows-arm64","shell":"bash"}]' || '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"}]') }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ (matrix.runner == 'ubuntu-24.04') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || matrix.runner }}
     continue-on-error: ${{ matrix.platform == 'windows-arm64' }}
     timeout-minutes: 60
     defaults:
@@ -310,7 +310,7 @@ jobs:
     name: SwiftEdit checks
     needs: [prepare, native]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
     steps:
       - name: Require the preparation and every native job to pass
         env:

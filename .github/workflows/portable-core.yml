@@ -19,7 +19,7 @@ jobs:
         # native-builds.yml compiles these sources for Windows on STXlib's own
         # runtime.
         runner: [macos-26, ubuntu-24.04]
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ (matrix.runner == 'ubuntu-24.04') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || matrix.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
