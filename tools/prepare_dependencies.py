@@ -92,6 +92,96 @@ def restore_cache(platform: str, lock: dict) -> None:
     print('Verified provider compiler cache imported for ' + platform, flush=True)
 
 
+# The installed SDK GUI.Forms publishes from each tested main build
+# (native-platform.yml: gui-forms-sdk-<platform>.tar.gz in build-<revision>,
+# the SDK gui_forms_devkit builds on), with the stx packages, stx_rtf2md
+# among them, in the same prefix. When ci/dependencies.json records its
+# SHA-256 under sdk_sha256, it is unpacked as the installed dependencies
+# instead of building GUI.Forms from source (a cold Linux build spent most
+# of its 35 minutes there). Without a digest, or without a published build
+# of the pin, the source is built as before; a wrong digest is an error.
+SDK_TOP: str = 'gui-forms-sdk'
+SDK_CONFIG: PurePosixPath = PurePosixPath(SDK_TOP, 'lib/cmake/GUIForms/GUIFormsConfig.cmake')
+PUBLISHED_SDK_MODE: str = 'published-sdk'
+
+
+def sdk_asset(platform: str) -> str:
+    return 'gui-forms-sdk-' + platform + '.tar.gz'
+
+
+def sdk_members(bundle: tarfile.TarFile) -> list[tarfile.TarInfo]:
+    """The archive's members, all under gui-forms-sdk/; refuses any that could land outside it."""
+    members: list[tarfile.TarInfo] = []
+    member: tarfile.TarInfo
+    for member in bundle.getmembers():
+        name: PurePosixPath = PurePosixPath(member.name)
+        if (name.is_absolute() or '..' in name.parts or '\\' in member.name or ':' in member.name
+                or name.parts[:1] != (SDK_TOP,)):
+            raise ValueError('Unsafe SDK archive path: ' + member.name)
+        if member.islnk() or not (member.isfile() or member.isdir() or member.issym()):
+            raise ValueError('Unsupported SDK archive entry: ' + member.name)
+        if member.issym():
+            link: PurePosixPath = PurePosixPath(member.linkname)
+            if link.is_absolute() or '..' in link.parts or '\\' in member.linkname or ':' in member.linkname:
+                raise ValueError('Unsafe SDK archive link: ' + member.name)
+        members.append(member)
+    if not any(PurePosixPath(member.name) == SDK_CONFIG for member in members):
+        raise ValueError('The SDK archive has no ' + SDK_CONFIG.as_posix())
+    return members
+
+
+def import_sdk(archive: Path, sdk: Path, expected: str) -> None:
+    """Unpacks a reviewed SDK archive at sdk/gui-forms-sdk, after checking its digest and every path."""
+    if digest(archive) != expected:
+        raise ValueError(archive.name + ' digest differs from the dependency lock')
+    with tarfile.open(archive, 'r:gz') as bundle:
+        members: list[tarfile.TarInfo] = sdk_members(bundle)
+        target: Path = sdk / SDK_TOP
+        if target.is_symlink():
+            raise ValueError('SDK destination is a symlink')
+        shutil.rmtree(target, ignore_errors=True)
+        sdk.mkdir(parents=True, exist_ok=True)
+        bundle.extractall(sdk, members=members, filter='data')
+
+
+def restore_sdk(platform: str, lock: dict, sdk: Path) -> bool:
+    """Whether the published SDK of the pin is now at sdk/gui-forms-sdk."""
+    expected: str | None = lock.get('sdk_sha256', {}).get(platform)
+    if expected is None:
+        print('No reviewed GUI.Forms SDK digest for ' + platform + '; building the pinned source.', flush=True)
+        return False
+    download: Path = ROOT / '.build/sdk-import' / lock['revision']
+    download.mkdir(parents=True, exist_ok=True)
+    archive: Path = download / sdk_asset(platform)
+    if not archive.exists():
+        result: subprocess.CompletedProcess = subprocess.run([
+            'gh', 'release', 'download', 'build-' + lock['revision'], '--repo', lock['repository'],
+            '--pattern', archive.name, '--dir', str(download)], check=False)
+        if result.returncode or not archive.exists():
+            print('build-' + lock['revision'] + ' has no ' + archive.name + '; building the pinned source.', flush=True)
+            return False
+    import_sdk(archive, sdk, expected)
+    print('Verified GUI.Forms SDK restored for ' + platform, flush=True)
+    return True
+
+
+def record_sdk_digests(platforms: list[str]) -> None:
+    """Writes GitHub's SHA-256 of each platform's SDK archive in build-<revision> into ci/dependencies.json."""
+    path: Path = ROOT / 'ci/dependencies.json'
+    lock: dict = json.loads(path.read_text())
+    listing: str = subprocess.check_output(['gh', 'release', 'view', 'build-' + lock['revision'], '--repo',
+                                            lock['repository'], '--json', 'assets'], text=True)
+    digests: dict[str, str] = {asset['name']: asset.get('digest') or '' for asset in json.loads(listing)['assets']}
+    recorded: dict[str, str] = lock.setdefault('sdk_sha256', {})
+    platform: str
+    for platform in platforms:
+        found: str = digests.get(sdk_asset(platform), '')
+        if not found.startswith('sha256:'):
+            raise SystemExit('build-' + lock['revision'] + ' has no SHA-256 for ' + sdk_asset(platform))
+        recorded[platform] = found.removeprefix('sha256:')
+    path.write_text(json.dumps(lock, indent=2) + '\n')
+
+
 def prepare_runtime(gui: Path, jobs: str) -> None:
     runtime: Path = ROOT / '.build/toolchain/llvm-23.1.7-macos14'
     os.environ['GUI_FORMS_LLVM_RUNTIME'] = str(runtime)
@@ -145,15 +235,22 @@ def prepare_lockstep(record: dict, platform: str) -> None:
 
 def main() -> None:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--platform', choices=['windows-x64', 'windows-arm64', 'linux-x64', 'linux-arm64', 'macos-arm64'],
-                        required=True)
+    platforms: list[str] = ['windows-x64', 'windows-arm64', 'linux-x64', 'linux-arm64', 'macos-arm64']
+    parser.add_argument('--platform', choices=platforms)
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--restore-cache', action='store_true')
     parser.add_argument('--fetch-only', action='store_true')
+    parser.add_argument('--record-sdk', nargs='+', metavar='PLATFORM', choices=platforms,
+                        help="record these platforms' published SDK digests in ci/dependencies.json and stop")
     arguments: argparse.Namespace = parser.parse_args()
     if arguments.jobs < 1:
         parser.error('--jobs must be positive')
     os.chdir(ROOT)
+    if arguments.record_sdk:
+        record_sdk_digests(arguments.record_sdk)
+        return
+    if arguments.platform is None:
+        parser.error('--platform is required')
     lock: dict = json.loads((ROOT / 'ci/dependencies.json').read_text())
     lockstep: dict | None = read_lockstep(arguments.platform)
     if lockstep is not None:
@@ -181,19 +278,26 @@ def main() -> None:
     build: Path = ROOT / ('.build/native-' + arguments.platform)
     sdk: Path = build / 'sdk'
     gui_sdk: Path = sdk / 'gui-forms-sdk'
+    manifest: dict
     os.environ['CCACHE_DIR'] = str(ROOT / '.ccache')
     os.environ['CCACHE_BASEDIR'] = str(ROOT)
     os.environ['CCACHE_COMPILERCHECK'] = 'content'
     os.environ['CMAKE_C_COMPILER_LAUNCHER'] = 'ccache'
     os.environ['CMAKE_CXX_COMPILER_LAUNCHER'] = 'ccache'
     os.environ['CMAKE_OBJCXX_COMPILER_LAUNCHER'] = 'ccache'
+    if restore_sdk(arguments.platform, lock, sdk):
+        manifest = {'provider_revision': lock['revision'], 'stx_rtf2md_revision': lock['revision'],
+            'platform': arguments.platform, 'dependency_mode': PUBLISHED_SDK_MODE,
+            'compiler': subprocess.check_output(['clang', '--version'], text=True).strip()}
+        (sdk / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+        return
     # GUI.Forms' own SDK build: the CI configuration with every optional
     # component, the renderer and the text sources from stx at its stx.lock
     # commit, and the stx packages (stx_rtf2md among them) installed into the
     # same prefix.
     run([sys.executable, '-B', str(gui / 'tools/build_sdk.py'), '--target', arguments.platform,
          '--prefix', str(gui_sdk), '--features', 'all', '--jobs', jobs, '--work', str(build / 'gui-forms')])
-    manifest: dict = {'provider_revision': lock['revision'],
+    manifest = {'provider_revision': lock['revision'],
         'stx_rtf2md_revision': lock['revision'],
         'platform': arguments.platform, 'dependency_mode': 'pinned-source-public-installed-targets',
         'compiler': subprocess.check_output(['clang', '--version'], text=True).strip()}

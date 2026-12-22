@@ -40,6 +40,7 @@ jobs:
           python3 -B -m unittest discover -s tests -p test_publication.py
           python3 -B -m unittest discover -s tests -p test_package_imports.py
           python3 -B -m unittest discover -s tests -p test_windows_targets.py
+          python3 -B -m unittest discover -s tests -p test_published_sdk.py
       # The std:: weak-spots S1 rules with their shrink-only allowance
       # (tools/std_rules.toml).
       - name: Check the standard-library rules
@@ -241,8 +242,13 @@ jobs:
           export CCACHE_DIR="$cache_dir"
           ccache --max-size=900M
           ccache --zero-stats
+      # The SDK GUI.Forms published for the pin when ci/dependencies.json
+      # records its digest (sdk_sha256), else GUI.Forms built from the pinned
+      # source (tools/prepare_dependencies.py).
       - name: Build public installed dependencies
         id: dependencies
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python -B tools/prepare_dependencies.py --platform ${{ matrix.platform }} --jobs 4
       - name: Compile SwiftEdit
         id: compile
