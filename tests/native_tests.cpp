@@ -4,6 +4,7 @@
 #include <chrono>
 #include <fstream>
 #include <iostream>
+#include <span>
 #include <stdexcept>
 #include "platform.hpp"
 #ifdef __APPLE__
@@ -323,7 +324,7 @@ public:
                         find_control(editor, "notepad.menus"));
                 require(static_cast<bool>(menu), "Native editor menu exists");
                 bool opened = false;
-                const std::vector<gf::MenuStripItemSpec> &items = (*menu).items();
+                const std::span<const gf::MenuStripItemSpec> items = (*menu).items();
                 for (std::size_t index = 0; index < items.size(); ++index) {
                     if (items[index].stable_id == "view")
                         opened = (*menu).open(index, gf::MenuOpenMode::pointer);
@@ -403,7 +404,7 @@ public:
                 context_press.position = {bounds.x + 56 + 144 + 12, bounds.y + 68 + 12};
                 (*grid).handle_pointer(context_press);
                 require((*grid).context_menu().is_open(), "Native cell context menu opens");
-                const std::vector<gf::MenuItemSpec> &items = (*grid).context_menu().items();
+                const std::span<const gf::MenuItemSpec> items = (*grid).context_menu().items();
                 require(items.size() == 1 && items[0].text == "Convert to Value",
                         "Native cell menu exposes conversion");
                 const bool converted = (*items[0].command).execute("csv.context");
