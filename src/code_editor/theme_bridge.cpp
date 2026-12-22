@@ -67,7 +67,7 @@ void append_rule_offsets(const gf::Theme &theme, const gf::Control &control, gf:
     gf::CompiledThemeRules::PartProvenance provenance{};
     theme.provenance(control, role, gf::ControlVisualContext{}, provenance);
     const std::size_t first_appended = out.size();
-    for (std::size_t index = 0U; index < provenance.parameter_count; ++index)
+    for (const gf::PrimitiveParameterIndex index : gf::PrimitiveParameterIndices(provenance.parameter_count))
         append_field(provenance.parameters[index], sheet, first_appended, out);
     for (const gf::CompiledThemeRules::FieldProvenance &field : provenance.materials)
         append_field(field, sheet, first_appended, out);

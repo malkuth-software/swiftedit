@@ -1,6 +1,7 @@
 #include "session_text_copy.hpp"
 #include <stdexcept>
 #include <condition_variable>
+#include <exception>
 #include <mutex>
 #include <thread>
 #ifndef _WIN32

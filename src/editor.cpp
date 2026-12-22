@@ -190,7 +190,7 @@ gf::MenuItemSpec Editor::item(std::string id, std::string label, std::string sho
         shortcut_text.replace(0, 5, "Cmd+");
 #endif
     std::shared_ptr<gf::Command> command = std::make_shared<gf::Command>(id, label);
-    (*command).set_shortcut(shortcut_text);
+    (*command).set_declared_shortcut(shortcut_text);
     subscriptions_.push_back((*command).invoked().subscribe(*this, CommandListener{observe(), id}));
     commands_[id] = command;
     const bool toggle = id == "wrap" || id == "status" || id == "csv-view" || id == "markdown-view" ||
