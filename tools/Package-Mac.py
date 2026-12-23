@@ -14,7 +14,7 @@ import tempfile
 import time
 from typing import BinaryIO, Protocol
 from publication_version import project_version, verify_build_version
-from installers import build_and_verify
+from installers import build_and_verify, build_only
 
 
 class Digest(Protocol):
@@ -150,6 +150,8 @@ def main() -> None:
     parser.add_argument('--build', type=Path, required=True)
     parser.add_argument('--sdk', type=Path, required=True)
     parser.add_argument('--installer', action='store_true')
+    parser.add_argument('--make-installer', action='store_true', help='make the .pkg and do not install it')
+    parser.add_argument('--sdk-manifest', type=Path, help='the record of the SDK (default <sdk>/manifest.json)')
     arguments: argparse.Namespace = parser.parse_args()
     if platform.system() != 'Darwin':
         raise RuntimeError('This packager requires a native macOS runner')
@@ -220,7 +222,7 @@ def main() -> None:
         'signature': 'ad-hoc; not Developer ID signed or notarized',
         'packaged_startup': 'remained running for five seconds on a disposable text fixture',
         'idle_cpu_observation': idle_cpu,
-        'sdk': json.loads((sdk / 'manifest.json').read_text(encoding='utf-8')),
+        'sdk': json.loads((arguments.sdk_manifest or sdk / 'manifest.json').read_text(encoding='utf-8')),
         'executable_sha256': sha256(executable),
         'terminal_sha256': sha256(terminal),
         'cli_sha256': sha256(cli),
@@ -250,6 +252,9 @@ def main() -> None:
     archive.with_suffix('.zip.sha256').write_text(checksum + '  ' + archive.name + '\n', encoding='utf-8')
     if arguments.installer:
         manifest['installer'] = build_and_verify(app, output, 'macos-arm64')
+    elif arguments.make_installer:
+        manifest['installer'] = build_only(app, output, 'macos-arm64')
+    if arguments.installer or arguments.make_installer:
         (output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
 
 

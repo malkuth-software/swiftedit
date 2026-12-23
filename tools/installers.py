@@ -148,7 +148,7 @@ def windows_script(bundle: Path, installer: Path, version: str) -> str:
     return result
 
 
-def windows(bundle: Path, output: Path, scratch: Path, platform: str = 'windows-x64') -> tuple[Path, str]:
+def make_windows(bundle: Path, output: Path, scratch: Path, platform: str) -> Path:
     version: str = project_version()
     installer: Path = output / ('SwiftEdit-' + version + '-' + platform + '-setup.exe')
     script: Path = scratch / 'installer.nsi'
@@ -161,6 +161,11 @@ def windows(bundle: Path, output: Path, scratch: Path, platform: str = 'windows-
             compiler = str(Path(directory) / 'makensis.exe')
             break
     run([compiler, str(script)])
+    return installer
+
+
+def windows(bundle: Path, output: Path, scratch: Path, platform: str = 'windows-x64') -> tuple[Path, str]:
+    installer: Path = make_windows(bundle, output, scratch, platform)
     installed: Path = scratch / 'installed with spaces'
     invoke_nsis(installer, installed)
     verify_payload(bundle, installed)
@@ -178,7 +183,7 @@ def windows(bundle: Path, output: Path, scratch: Path, platform: str = 'windows-
     return installer, 'install, payload hashes, GUI/CLI startup, reinstall and document-preserving uninstall passed'
 
 
-def macos(bundle: Path, output: Path, scratch: Path) -> tuple[Path, str]:
+def make_macos(bundle: Path, output: Path, scratch: Path) -> Path:
     version: str = project_version()
     installer: Path = output / ('SwiftEdit-' + version + '-macos-arm64.pkg')
     root: Path = scratch / 'pkg-root'
@@ -193,6 +198,11 @@ def macos(bundle: Path, output: Path, scratch: Path) -> tuple[Path, str]:
     run(['pkgbuild', '--root', str(root), '--component-plist', str(components),
          '--install-location', '/Applications', '--identifier', MACOS_PACKAGE_IDENTIFIER,
          '--version', version, str(installer)])
+    return installer
+
+
+def macos(bundle: Path, output: Path, scratch: Path) -> tuple[Path, str]:
+    installer: Path = make_macos(bundle, output, scratch)
     installed: Path = Path('/Applications/SwiftEdit.app')
     if installed.exists():
         raise RuntimeError('Refusing to replace a pre-existing application during CI installation test')
@@ -218,7 +228,9 @@ def debian_control(version: str, architecture: str, dependencies: str) -> str:
     return result
 
 
-def linux(bundle: Path, output: Path, scratch: Path, platform: str) -> tuple[Path, str]:
+def make_linux(bundle: Path, output: Path, scratch: Path, platform: str, depends: str = '') -> Path:
+    """The .deb. `depends` is its Depends when the caller worked it out for the target; dpkg-shlibdeps,
+    which reads this machine's libraries, is then not run."""
     version: str = project_version()
     architecture: str = DEBIAN_ARCHITECTURES[platform]
     installer: Path = output / ('SwiftEdit-' + version + '-linux-' + architecture + '.deb')
@@ -255,8 +267,8 @@ def linux(bundle: Path, output: Path, scratch: Path, platform: str) -> tuple[Pat
     binary: Path
     for binary in binaries:
         arguments.append('-e' + str(binary))
-    listing: str = run(arguments, scratch)
-    dependencies: str = ''
+    dependencies: str = depends
+    listing: str = '' if depends else run(arguments, scratch)
     line: str
     for line in listing.splitlines():
         if line.startswith('shlibs:Depends='):
@@ -267,6 +279,11 @@ def linux(bundle: Path, output: Path, scratch: Path, platform: str) -> tuple[Pat
     control.parent.mkdir()
     control.write_text(debian_control(version, architecture, dependencies), encoding='utf-8')
     run(['dpkg-deb', '--root-owner-group', '--build', str(root), str(installer)])
+    return installer
+
+
+def linux(bundle: Path, output: Path, scratch: Path, platform: str) -> tuple[Path, str]:
+    installer: Path = make_linux(bundle, output, scratch, platform)
     if Path('/usr/lib/swiftedit').exists():
         raise RuntimeError('Refusing to replace a pre-existing application during CI installation test')
     run(['sudo', 'apt-get', 'install', '-y', str(installer)])
@@ -293,6 +310,26 @@ def build_and_verify(bundle: Path, output: Path, platform: str) -> dict[str, str
             installer, validation = linux(bundle, output, scratch, platform)
         else:
             raise ValueError('Unsupported installer platform')
+    return installer_record(installer, validation)
+
+
+def build_only(bundle: Path, output: Path, platform: str, depends: str = '') -> dict[str, str]:
+    """Make the installer and install nothing: any host that has the platform's packaging tool may run it."""
+    installer: Path
+    with tempfile.TemporaryDirectory(prefix='swiftedit-installer-', dir=output.parent) as temporary:
+        scratch: Path = Path(temporary)
+        if platform in WINDOWS_PLATFORMS:
+            installer = make_windows(bundle, output, scratch, platform)
+        elif platform == 'macos-arm64':
+            installer = make_macos(bundle, output, scratch)
+        elif platform in DEBIAN_ARCHITECTURES:
+            installer = make_linux(bundle, output, scratch, platform, depends)
+        else:
+            raise ValueError('Unsupported installer platform')
+    return installer_record(installer, 'built, not installed')
+
+
+def installer_record(installer: Path, validation: str) -> dict[str, str]:
     checksum: str = sha256(installer)
     installer.with_name(installer.name + '.sha256').write_text(
         checksum + '  ' + installer.name + '\n', encoding='utf-8')
