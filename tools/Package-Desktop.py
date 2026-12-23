@@ -177,11 +177,6 @@ def main() -> None:
     parser.add_argument('--depends', default='', help='Linux: the Depends line, already worked out for the target')
     parser.add_argument('--sdk-manifest', type=Path, help='the record of the SDK (default <sdk>/manifest.json)')
     arguments: argparse.Namespace = parser.parse_args()
-    # template_harness marks a build that is only tried out (harness/tapeout_app.py --trial).
-    folder: Path
-    for folder in (arguments.build, arguments.build.parent):
-        if (folder / 'TRIAL').is_file():
-            raise SystemExit((folder / 'TRIAL').read_text(encoding='utf-8'))
     if arguments.installer and arguments.headless_only:
         parser.error('Installer verification requires native startup checks')
     build: Path = arguments.build.resolve()
