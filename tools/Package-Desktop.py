@@ -9,7 +9,6 @@ import re
 import shutil
 import subprocess
 import tarfile
-import tempfile
 import zipfile
 from publication_version import project_version, verify_build_version
 from installers import build_and_verify, build_only
@@ -166,7 +165,10 @@ def main() -> None:
     revision: str = run(['git', 'rev-parse', 'HEAD']).strip()
     output: Path = build / 'dist'
     output.mkdir(exist_ok=True)
-    stage: Path = Path(tempfile.mkdtemp(prefix='package-' + arguments.platform + '-', dir=build))
+    # One fixed folder, emptied each time: the build directory is kept between builds.
+    stage: Path = build / ('package-' + arguments.platform)
+    shutil.rmtree(stage, ignore_errors=True)
+    stage.mkdir()
     root: Path = stage / 'SwiftEdit'
     root.mkdir()
     binaries: Path = root if windows else root / 'bin'

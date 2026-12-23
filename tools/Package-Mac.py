@@ -11,7 +11,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from typing import BinaryIO, Protocol
 from publication_version import project_version, verify_build_version
@@ -226,7 +225,10 @@ def main() -> None:
         raise RuntimeError('Dogfood archives require a clean checkout')
     output: Path = build / 'dist'
     output.mkdir(exist_ok=True)
-    stage: Path = Path(tempfile.mkdtemp(prefix='mac-package-', dir=build))
+    # One fixed folder, emptied each time: the build directory is kept between builds.
+    stage: Path = build / ('mac-package')
+    shutil.rmtree(stage, ignore_errors=True)
+    stage.mkdir()
     app: Path = stage / 'SwiftEdit.app'
     shutil.copytree(build / 'SwiftEdit.app', app, symlinks=True)
     terminal: Path = app / 'Contents/MacOS/SwiftEdit-terminal'
