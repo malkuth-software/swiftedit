@@ -330,6 +330,9 @@ def build_only(bundle: Path, output: Path, platform: str, depends: str = '') -> 
 
 
 def installer_record(installer: Path, validation: str) -> dict[str, str]:
+    if not installer.is_file():
+        # The in-house build only writes pkgbuild's call down: a GitHub runner makes the package and its SHA-256.
+        return {'filename': installer.name, 'version': project_version(), 'validation': 'made by the packaging worker'}
     checksum: str = sha256(installer)
     installer.with_name(installer.name + '.sha256').write_text(
         checksum + '  ' + installer.name + '\n', encoding='utf-8')

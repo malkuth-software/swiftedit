@@ -262,11 +262,20 @@ def main() -> None:
         'product': 'SwiftEdit', 'source_revision': revision,
         'platform': 'macos-arm64' if arguments.no_run else platform.platform(),
         'architecture': run(['lipo', '-archs', str(executable)]).strip(),
-        'signature': 'ad-hoc; not Developer ID signed or notarized',
         'sdk': json.loads((arguments.sdk_manifest or sdk / 'manifest.json').read_text(encoding='utf-8')),
-        'executable_sha256': sha256(executable),
-        'terminal_sha256': sha256(terminal),
-        'cli_sha256': sha256(cli), **observed}
+        **observed}
+    archive: Path = output / ('SwiftEdit-macos-arm64-' + revision[:12] + '.zip')
+    run(['ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', str(app), str(archive)])
+    if archive.is_file():
+        manifest.update({
+            'signature': 'ad-hoc; not Developer ID signed or notarized',
+            'executable_sha256': sha256(executable), 'terminal_sha256': sha256(terminal), 'cli_sha256': sha256(cli)})
+        checksum: str = sha256(archive)
+        archive.with_suffix('.zip.sha256').write_text(checksum + '  ' + archive.name + '\n', encoding='utf-8')
+    else:
+        # The in-house build only writes the codesign and ditto calls down: a GitHub runner signs the programs, makes
+        # the archive and records their SHA-256.
+        manifest['signature'] = 'made by the packaging worker'
     (output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     (output / 'README.txt').write_text(
         'SwiftEdit development build for Apple silicon\n\n'
@@ -287,10 +296,6 @@ def main() -> None:
         'the newer large-file session and terminal work are not yet integrated into the GUI. '
         'Use copies of important documents while testing.\n'
         'See manifest.json for the exact source and dependency revisions.\n', encoding='utf-8')
-    archive: Path = output / ('SwiftEdit-macos-arm64-' + revision[:12] + '.zip')
-    run(['ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', str(app), str(archive)])
-    checksum: str = sha256(archive)
-    archive.with_suffix('.zip.sha256').write_text(checksum + '  ' + archive.name + '\n', encoding='utf-8')
     if arguments.installer:
         manifest['installer'] = build_and_verify(app, output, 'macos-arm64')
     elif arguments.make_installer:
