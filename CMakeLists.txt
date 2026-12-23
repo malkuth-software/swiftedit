@@ -259,7 +259,7 @@ if(NOTEPAD_BUILD_UI)
   # notepad_application_identity.
   gui_forms_application_identity(notepad
     NAME "SwiftEdit" ID com.malkuthsoft.swiftedit VERSION ${PROJECT_VERSION} VENDOR "Malkuth Software"
-    ICON assets/app-icon.svg DESCRIPTION "Text editor" CATEGORIES "Utility;TextEditor;")
+    ICON assets/app-icon.svg ICNS assets/app-icon.icns DESCRIPTION "Text editor" CATEGORIES "Utility;TextEditor;")
   # The main window is a form document, generated into swiftedit::MainWindow;
   # the editor control it holds is an application type. The theme package is
   # embedded and checked against the form.
