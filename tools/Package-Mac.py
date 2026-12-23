@@ -197,9 +197,10 @@ def verify_programs(executable: Path, terminal: Path, cli: Path, stage: Path) ->
 def hand_programs_to_worker(app: Path) -> None:
     """Name verify_programs' terminal and command-line checks for the packaging worker to run on the installed
     application (template_harness macos_package.py handover-check, on PATH in the in-house build)."""
-    run(['handover-check', '--app', str(app), '--script', 'tests/terminal_posix_smoke.py', '--',
+    run(['handover-check', '--app', str(app), '--seconds', '45', '--script', 'tests/terminal_posix_smoke.py', '--',
          '--executable', '{app}/Contents/MacOS/SwiftEdit-terminal'])
-    run(['handover-check', '--app', str(app), '--input', 'info\nquit\n', '--expect', 'ready\tSwiftEdit\t1',
+    run(['handover-check', '--app', str(app), '--seconds', '15', '--input', 'info\nquit\n',
+         '--expect', 'ready\tSwiftEdit\t1',
          '--expect', 'ok\tquit', '--', '{app}/Contents/MacOS/swiftedit-cli'])
 
 
