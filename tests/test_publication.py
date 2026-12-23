@@ -1,6 +1,7 @@
 """Publication must reject mixed, partial or untested installer payloads."""
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -122,6 +123,20 @@ class PublicationTests(unittest.TestCase):
         self.assertTrue(installer.startswith('"D:\\tools with spaces\\setup.exe" /S '))
         self.assertTrue(installer.endswith(' /D=D:\\fixture\\user folder'))
         self.assertTrue(uninstaller.endswith(' _?=D:\\fixture\\user folder'))
+
+
+class TrialBuildTests(unittest.TestCase):
+    def test_every_packager_refuses_a_trial_build(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'TRIAL').write_text('a trial build, never packaged', encoding='utf-8')
+            for script, options in (('tools/Package-Mac.py', ['--no-run']),
+                                    ('tools/Package-Desktop.py', ['--platform', 'linux-x64'])):
+                with self.subTest(script=script):
+                    completed = subprocess.run([sys.executable, '-B', str(Path(__file__).resolve().parents[1] / script), '--build', folder, '--sdk', 'sdk', *options],
+                                               cwd=folder, capture_output=True, text=True)
+                    self.assertEqual(completed.returncode, 1)
+                    self.assertEqual(completed.stderr.strip(), 'a trial build, never packaged')
+                    self.assertEqual([path.name for path in Path(folder).iterdir()], ['TRIAL'])
 
 
 if __name__ == '__main__':

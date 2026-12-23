@@ -205,6 +205,11 @@ def main() -> None:
     parser.add_argument('--no-run', action='store_true',
                         help='package without starting the programs, on any host; the manifest says so')
     arguments: argparse.Namespace = parser.parse_args()
+    # template_harness marks a build that is only tried out (harness/tapeout_app.py --trial).
+    folder: Path
+    for folder in (arguments.build, arguments.build.parent):
+        if (folder / 'TRIAL').is_file():
+            raise SystemExit((folder / 'TRIAL').read_text(encoding='utf-8'))
     if platform.system() != 'Darwin' and not arguments.no_run:
         raise RuntimeError('Starting the packaged programs requires a Mac; elsewhere give --no-run')
     build: Path = arguments.build.resolve(strict=True)
