@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -56,6 +57,33 @@ def verify_load_paths(binary: Path, executable: Path, app: Path) -> None:
         resolved: Path = Path(expanded).resolve()
         if '@' in expanded or not resolved.is_relative_to(app) or not resolved.is_file():
             raise RuntimeError('Unresolved external runtime dependency: ' + dependency)
+
+
+def static_runtime(build: Path) -> bool:
+    """Whether the build linked its C++ runtime statically, so its programs import only the system's libraries."""
+    cache: str = (build / 'CMakeCache.txt').read_text(encoding='utf-8')
+    result: bool = 'HARNESS_STATIC_CXX_RUNTIME:BOOL=ON' in cache.splitlines()
+    return result
+
+
+def require_own_run_paths(programs: list[Path]) -> None:
+    """Refuse a program that looks for libraries in a folder of the building machine."""
+    program: Path
+    for program in programs:
+        listing: str = run(['otool', '-l', str(program)])
+        path: str
+        for path in re.findall(r'cmd LC_RPATH\n\s+cmdsize \d+\n\s+path (.*?) \(offset', listing):
+            if not path.startswith('@'):
+                raise RuntimeError(f'{program.name} has the run path {path}')
+
+
+def fixup_libraries(app: Path, programs: list[Path], folders: list[Path], stage: Path) -> None:
+    """Copy the shared libraries the programs load into the bundle and point their load paths there."""
+    fixup: Path = stage / 'fixup.cmake'
+    fixup.write_text('include(BundleUtilities)\nfixup_bundle("' + app.as_posix() + '" "' +
+                     ';'.join(program.as_posix() for program in programs) + '" "' +
+                     ';'.join(folder.as_posix() for folder in folders) + '")\n', encoding='utf-8')
+    run(['cmake', '-P', str(fixup)])
 
 
 def cpu_seconds(value: str) -> float:
@@ -145,6 +173,28 @@ def verify_startup(executable: Path, stage: Path) -> dict[str, object]:
                     child.wait()
 
 
+def verify_programs(executable: Path, terminal: Path, cli: Path, stage: Path) -> dict[str, object]:
+    """Start the three packaged programs; what the manifest says of it."""
+    idle_cpu: dict[str, object] = verify_startup(executable, stage)
+    terminal_environment: dict[str, str] = dict(os.environ)
+    variable: str
+    for variable in ['GUI_FORMS_FONT_DIR', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH']:
+        terminal_environment.pop(variable, None)
+    subprocess.run([sys.executable, '-B', 'tests/terminal_posix_smoke.py',
+                    '--executable', str(terminal)], env=terminal_environment, check=True, timeout=45)
+    response: subprocess.CompletedProcess[str] = subprocess.run(
+        [str(cli)], input='info\nquit\n', cwd=stage, env=terminal_environment, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True, timeout=15)
+    if 'ready\tSwiftEdit\t1' not in response.stdout or 'ok\tquit' not in response.stdout:
+        raise RuntimeError('Packaged CLI smoke failed: ' + response.stdout)
+    result: dict[str, object] = {
+        'packaged_startup': 'remained running for five seconds on a disposable text fixture',
+        'idle_cpu_observation': idle_cpu,
+        'cli_validation': 'packaged command session passed info/quit smoke without SDK library overrides',
+        'terminal_validation': 'packaged executable passed owned PTY paste/save and mode restoration smoke'}
+    return result
+
+
 def main() -> None:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, required=True)
@@ -152,9 +202,11 @@ def main() -> None:
     parser.add_argument('--installer', action='store_true')
     parser.add_argument('--make-installer', action='store_true', help='make the .pkg and do not install it')
     parser.add_argument('--sdk-manifest', type=Path, help='the record of the SDK (default <sdk>/manifest.json)')
+    parser.add_argument('--no-run', action='store_true',
+                        help='package without starting the programs, on any host; the manifest says so')
     arguments: argparse.Namespace = parser.parse_args()
-    if platform.system() != 'Darwin':
-        raise RuntimeError('This packager requires a native macOS runner')
+    if platform.system() != 'Darwin' and not arguments.no_run:
+        raise RuntimeError('Starting the packaged programs requires a Mac; elsewhere give --no-run')
     build: Path = arguments.build.resolve(strict=True)
     verify_build_version(build)
     sdk: Path = arguments.sdk.resolve(strict=True)
@@ -179,12 +231,11 @@ def main() -> None:
     shutil.copytree(runtime / 'share/licenses', notices, dirs_exist_ok=True)
     shutil.copy2('third_party/md4c/LICENSE.md', notices / 'MD4C.md')
     shutil.copy2('third_party/unicode/LICENSE.txt', notices / 'Unicode.txt')
-    fixup: Path = stage / 'fixup.cmake'
-    fixup.write_text('include(BundleUtilities)\nfixup_bundle("' + app.as_posix() +
-                     '" "' + terminal.as_posix() + ';' + cli.as_posix() + '" "' +
-                     (sdk / 'gui-forms-sdk/lib').as_posix() + ';' +
-                     (runtime / 'lib').as_posix() + '")\n', encoding='utf-8')
-    run(['cmake', '-P', str(fixup)])
+    if static_runtime(build):
+        # Nothing is copied into Frameworks then, and fixup_bundle needs a Mac.
+        require_own_run_paths([app / 'Contents/MacOS/SwiftEdit', terminal, cli])
+    else:
+        fixup_libraries(app, [terminal, cli], [sdk / 'gui-forms-sdk/lib', runtime / 'lib'], stage)
     executable: Path = app / 'Contents/MacOS/SwiftEdit'
     verify_load_paths(executable, executable, app)
     verify_load_paths(terminal, terminal, app)
@@ -203,37 +254,27 @@ def main() -> None:
     run(['codesign', '--force', '--sign', '-', str(cli)])
     run(['codesign', '--force', '--deep', '--sign', '-', str(app)])
     run(['codesign', '--verify', '--deep', '--strict', str(app)])
-    idle_cpu: dict[str, object] = verify_startup(executable, stage)
-    terminal_environment: dict[str, str] = dict(os.environ)
-    variable: str
-    for variable in ['GUI_FORMS_FONT_DIR', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH']:
-        terminal_environment.pop(variable, None)
-    subprocess.run([sys.executable, '-B', 'tests/terminal_posix_smoke.py',
-                    '--executable', str(terminal)], env=terminal_environment, check=True, timeout=45)
-    response: subprocess.CompletedProcess[str] = subprocess.run(
-        [str(cli)], input='info\nquit\n', cwd=stage, env=terminal_environment, text=True,
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True, timeout=15)
-    if 'ready\tSwiftEdit\t1' not in response.stdout or 'ok\tquit' not in response.stdout:
-        raise RuntimeError('Packaged CLI smoke failed: ' + response.stdout)
+    observed: dict[str, object] = {'validation': 'not started by the host that packaged it'}
+    if not arguments.no_run:
+        observed = verify_programs(executable, terminal, cli, stage)
     manifest: dict[str, object] = {
         'release_version': project_version(),
         'product': 'SwiftEdit', 'source_revision': revision,
-        'platform': platform.platform(), 'architecture': platform.machine(),
+        'platform': 'macos-arm64' if arguments.no_run else platform.platform(),
+        'architecture': run(['lipo', '-archs', str(executable)]).strip(),
         'signature': 'ad-hoc; not Developer ID signed or notarized',
-        'packaged_startup': 'remained running for five seconds on a disposable text fixture',
-        'idle_cpu_observation': idle_cpu,
         'sdk': json.loads((arguments.sdk_manifest or sdk / 'manifest.json').read_text(encoding='utf-8')),
         'executable_sha256': sha256(executable),
         'terminal_sha256': sha256(terminal),
-        'cli_sha256': sha256(cli),
-        'cli_validation': 'packaged command session passed info/quit smoke without SDK library overrides',
-        'terminal_validation': 'packaged executable passed owned PTY paste/save and mode restoration smoke'}
+        'cli_sha256': sha256(cli), **observed}
     (output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     (output / 'README.txt').write_text(
         'SwiftEdit development build for Apple silicon\n\n'
         'Extract the ZIP, then open SwiftEdit.app. The app includes its required private '
         'libraries and license notices. This build is ad-hoc signed, not notarized.\n'
-        'Built and tested on Apple-silicon macOS 15 with the GUI.Forms macOS 14 runtime contract. Intel Macs are not supported.\n\n'
+        + ('Built for Apple-silicon Macs with macOS 14 or later.' if arguments.no_run else
+           'Built and tested on Apple-silicon macOS 15 with the GUI.Forms macOS 14 runtime contract.')
+        + ' Intel Macs are not supported.\n\n'
         'Interactive terminal: run ./SwiftEdit.app/Contents/MacOS/SwiftEdit-terminal [file] '
         'from Terminal. Use --help for shortcuts. The terminal clipboard is private; '
         'ordinary terminal-emulator paste is supported through bracketed paste.\n\n'

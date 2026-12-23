@@ -49,10 +49,11 @@ def package(built: Built) -> list[list[str]]:
     script: str = 'Package-Mac.py' if built.system == 'macos' else 'Package-Desktop.py'
     command: list[str] = [sys.executable, '-B', str(ROOT / 'tools' / script), '--build', str(built.build),
                           '--sdk', str(built.sdk.parent),
-                          '--sdk-manifest', str(built.build / tapeout_app.SDK_RECORD_NAME), '--make-installer']
+                          '--sdk-manifest', str(built.build / tapeout_app.SDK_RECORD_NAME), '--make-installer',
+                          # The programs are started by the target's own smoke round, not by the host that packages them.
+                          '--no-run']
     if built.system != 'macos':
-        # The programs are started by the target's own smoke round, not by the host that packages them.
-        command += ['--platform', built.target, '--no-run']
+        command += ['--platform', built.target]
     if built.system == 'linux':
         command += ['--depends', tapeout_app.package_depends(built, PROGRAMS)]
     return [command]
