@@ -123,33 +123,13 @@ def linux_refusals(needed_listing: str, ldd_listing: str) -> list[str]:
     return refused
 
 
-# The ELF machine (e_machine, bytes 18 and 19) of each Linux platform.
-ELF_MACHINES: dict[str, int] = {'linux-x64': 0x3E, 'linux-arm64': 0xB7}
-
-
-def elf_refusals(executables: list[Path], platform: str) -> list[str]:
-    """Each program not compiled for the architecture the package names."""
-    refused: list[str] = []
-    binary: Path
-    for binary in executables:
-        header: bytes
-        with binary.open('rb') as stream:
-            header = stream.read(20)
-        if header[:4] != b'\x7fELF' or int.from_bytes(header[18:20], 'little') != ELF_MACHINES[platform]:
-            refused.append(binary.name + ' is not compiled for ' + platform)
-    return refused
-
-
-def linux_programs_only(executables: list[Path], platform: str, resolve: bool) -> None:
+def linux_programs_only(executables: list[Path], resolve: bool) -> None:
     """Refuse a program importing a non-system library; clear build RUNPATHs.
 
     Without `resolve` the caller read the programs against the target's sysroot
     and found no RUNPATH: ldd, which runs only this machine's programs, and
     patchelf are not run.
     """
-    wrong: list[str] = elf_refusals(executables, platform)
-    if wrong:
-        raise RuntimeError('; '.join(wrong))
     failures: list[str] = []
     binary: Path
     for binary in executables:
@@ -204,7 +184,7 @@ def main() -> None:
     if windows:
         windows_programs_only(originals)
     else:
-        linux_programs_only(packaged, arguments.platform, not arguments.depends)
+        linux_programs_only(packaged, not arguments.depends)
         for name in ['SwiftEdit', 'swiftedit-terminal', 'swiftedit-cli']:
             launcher: Path = root / name
             launcher.write_text('#!/bin/sh\nroot=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\n'

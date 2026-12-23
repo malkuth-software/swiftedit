@@ -195,6 +195,15 @@ def verify_programs(executable: Path, terminal: Path, cli: Path, stage: Path) ->
     return result
 
 
+def hand_programs_to_worker(app: Path) -> None:
+    """Name verify_programs' terminal and command-line checks for the packaging worker to run on the installed
+    application (template_harness macos_package.py handover-check, on PATH in the in-house build)."""
+    run(['handover-check', '--app', str(app), '--script', 'tests/terminal_posix_smoke.py', '--',
+         '--executable', '{app}/Contents/MacOS/SwiftEdit-terminal'])
+    run(['handover-check', '--app', str(app), '--input', 'info\nquit\n', '--expect', 'ready\tSwiftEdit\t1',
+         '--expect', 'ok\tquit', '--', '{app}/Contents/MacOS/swiftedit-cli'])
+
+
 def main() -> None:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, required=True)
@@ -203,7 +212,8 @@ def main() -> None:
     parser.add_argument('--make-installer', action='store_true', help='make the .pkg and do not install it')
     parser.add_argument('--sdk-manifest', type=Path, help='the record of the SDK (default <sdk>/manifest.json)')
     parser.add_argument('--no-run', action='store_true',
-                        help='package without starting the programs, on any host; the manifest says so')
+                        help='package without starting the programs, on any host: the packaging worker starts them and '
+                             'runs their checks')
     arguments: argparse.Namespace = parser.parse_args()
     if platform.system() != 'Darwin' and not arguments.no_run:
         raise RuntimeError('Starting the packaged programs requires a Mac; elsewhere give --no-run')
@@ -254,8 +264,11 @@ def main() -> None:
     run(['codesign', '--force', '--sign', '-', str(cli)])
     run(['codesign', '--force', '--deep', '--sign', '-', str(app)])
     run(['codesign', '--verify', '--deep', '--strict', str(app)])
-    observed: dict[str, object] = {'validation': 'not started by the host that packaged it'}
-    if not arguments.no_run:
+    observed: dict[str, object]
+    if arguments.no_run:
+        hand_programs_to_worker(app)
+        observed = {'validation': 'started by the packaging worker, which runs the terminal and command-line checks'}
+    else:
         observed = verify_programs(executable, terminal, cli, stage)
     manifest: dict[str, object] = {
         'release_version': project_version(),
