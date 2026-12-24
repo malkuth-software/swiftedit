@@ -59,7 +59,11 @@ jobs:
       # needs a GUI.Forms pin (ci/dependencies.json) that builds the target.
       matrix:
         include: ${{ fromJSON(((github.event_name == 'workflow_dispatch' && inputs.publish != true) || startsWith(github.head_ref, 'checkpoint/')) && '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"},{"runner":"windows-11-arm","platform":"windows-arm64","shell":"bash"}]' || '[{"runner":"windows-2022","platform":"windows-x64","shell":"bash"},{"runner":"macos-15","platform":"macos-arm64","shell":"bash"},{"runner":"ubuntu-24.04","platform":"linux-x64","shell":"bash"},{"runner":"ubuntu-24.04-arm","platform":"linux-arm64","shell":"bash"}]') }}
-    runs-on: ${{ matrix.runner }}
+    # macos-arm64 is built on the Linux build host (vars.LINUX_X64_RUNNER;
+    # ubuntu-24.04 for a fork), and macos-package checks and packages it on a Mac
+    # (owner ruling, 2026-12-23: the build host builds every macOS target,
+    # GitHub's Macs only run what it built).
+    runs-on: ${{ matrix.platform == 'macos-arm64' && ((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04') || matrix.runner }}
     continue-on-error: ${{ matrix.platform == 'windows-arm64' }}
     timeout-minutes: 60
     defaults:
@@ -100,34 +104,6 @@ jobs:
         env:
           HARNESS_WORKSPACE: ${{ github.workspace }}
           HARNESS_PROJECT: ${{ github.workspace }}/template_harness/projects/swiftedit.toml
-      # Our own LLVM package (harness/pinned_toolchain.py: llvm-23.1.7-gf1-macos-arm64 from
-      # malkuth-software/toolchain-cache, pinned by SHA-256 in harness/toolchain.lock),
-      # from actions/cache keyed on its SHA-256: fetched only on a miss.
-      - name: Key the pinned toolchain cache
-        id: pinned-toolchain-key
-        if: runner.os == 'macOS'
-        run: python3 "template_harness/harness/pinned_toolchain.py" cache-key --host macos-arm64 --cache "$RUNNER_TEMP/pinned-toolchain" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
-        id: pinned-toolchain
-        if: steps.pinned-toolchain-key.outputs.key != ''
-        with:
-          path: ${{ steps.pinned-toolchain-key.outputs.path }}
-          key: ${{ steps.pinned-toolchain-key.outputs.key }}
-      - name: Install macOS LLVM 23
-        if: runner.os == 'macOS'
-        run: |
-          brew install cmake ninja ccache zstd
-          prefix=$(python3 "template_harness/harness/pinned_toolchain.py" path --host macos-arm64 --cache "$RUNNER_TEMP/pinned-toolchain")
-          echo "$prefix/bin" >> "$GITHUB_PATH"
-          # Upstream clang finds no SDK by itself (Homebrew's had a config file for it);
-          # CMake builds that name one (llvm.cmake: the newest 15.x) override this.
-          echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
-          echo "GUI_FORMS_LLVM_RUNTIME=$PWD/.build/toolchain/llvm-23.1.7-macos14" >> "$GITHUB_ENV"
-      - uses: actions/cache/save@v4
-        if: steps.pinned-toolchain-key.outputs.key != '' && steps.pinned-toolchain.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
-        with:
-          path: ${{ steps.pinned-toolchain-key.outputs.path }}
-          key: ${{ steps.pinned-toolchain-key.outputs.key }}
       # The pinned LLVM (harness/linux_llvm.py), trimmed to what builds read, from
       # actions/cache keyed on the archive's sha256 and the trim recipe: a job
       # downloads the 1.2 GB archive only on a miss, and install reuses a hit
@@ -184,16 +160,14 @@ jobs:
             python3 template_harness/harness/build_linux_runtimes.py --work "$RUNNER_TEMP/llvm-runtimes" --prefix "$GUI_FORMS_LLVM_RUNTIME" --jobs 4
           fi
           python3 template_harness/harness/linux_runtime_manifest.py "$GUI_FORMS_LLVM_RUNTIME"
-      # No GUI.Forms release publishes the macOS 14 runtime for a checkpoint
-      # commit (only tested main builds publish one): build it with the harness,
-      # as GUI.Forms' own CI does, when the restore above found none.
-      - name: Build the macOS 14 LLVM runtime when none was restored
-        if: runner.os == 'macOS'
-        run: |
-          if [ ! -f "$GUI_FORMS_LLVM_RUNTIME/runtime-manifest.json" ]; then
-            python3 template_harness/harness/build_macos_runtimes.py --work "$RUNNER_TEMP/llvm-runtimes" --prefix "$GUI_FORMS_LLVM_RUNTIME" --jobs 4
-          fi
-          python3 template_harness/harness/macos_runtime_manifest.py "$GUI_FORMS_LLVM_RUNTIME"
+      # macOS on the Linux build host: the Linux x64 build-time tools (built
+      # with the Linux runtime above), STXlib at the commit stx pins, the gf1
+      # ld64.lld for linux-x64 (it fails while unpublished: nothing links with a
+      # stock ld64.lld) and STXlib's declaration-built runtimes. build_sdk.py and
+      # Build-Native.py then take STXlib's cmake/macos-from-linux.cmake.
+      - name: Prepare the macOS cross build
+        if: matrix.platform == 'macos-arm64'
+        uses: ./gui_forms/.github/actions/macos-cross
       - name: Identify the shared compiler and SDK contract
         id: compiler
         run: python -B gui_forms/tools/compiler_identity.py
@@ -246,7 +220,7 @@ jobs:
         run: python -B tools/prepare_dependencies.py --platform ${{ matrix.platform }} --jobs 4
       - name: Compile SwiftEdit
         id: compile
-        run: ${{ inputs.run_tests && runner.os == 'Linux' && 'xvfb-run -a' || '' }} python -B tools/Build-Native.py --platform ${{ matrix.platform }} ${{ !inputs.run_tests && '--build-only' || '' }} --jobs 4
+        run: ${{ inputs.run_tests && startsWith(matrix.platform, 'linux-') && 'xvfb-run -a' || '' }} python -B tools/Build-Native.py --platform ${{ matrix.platform }} ${{ (!inputs.run_tests || matrix.platform == 'macos-arm64') && '--build-only' || '' }} --jobs 4
       # The build read only the own runtime: its #include search list, every
       # link command and link map, and every program's and DLL's imports
       # (Windows system DLLs and ucrtbase only).
@@ -265,13 +239,30 @@ jobs:
           path: .ccache
           key: ${{ steps.objects.outputs.cache-primary-key }}
       # Compile-only release CI (2026-11-17): package without ctest or the benchmarks.
-      - name: Package Windows or macOS
-        if: runner.os != 'Linux'
+      - name: Package Windows
+        if: runner.os == 'Windows'
         run: python -B tools/Build-Native.py --platform ${{ matrix.platform }} --package-only --installers
       - name: Package Linux with an owned virtual display
-        if: runner.os == 'Linux'
+        if: startsWith(matrix.platform, 'linux-')
         run: xvfb-run -a python -B tools/Build-Native.py --platform ${{ matrix.platform }} --package-only --installers
+      # What the Mac tests and packages: the tree, the SDK prefix and its
+      # manifest, and the runtime's notices and manifest, without objects or
+      # archives.
+      - name: Pack the macOS build for the Mac
+        if: matrix.platform == 'macos-arm64'
+        run: >-
+          python3 gui_forms/tools/macos_cross.py pack --out .ci/macos-build.tar
+          .build/native-macos-arm64/app .build/native-macos-arm64/sdk .build/toolchain/llvm-23.1.7-macos14
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'macos-arm64'
+        with:
+          name: macos-build
+          path: .ci/macos-build.tar
+          compression-level: 1
+          retention-days: 3
+          if-no-files-found: error
       - name: Upload platform dogfood download
+        if: matrix.platform != 'macos-arm64'
         uses: actions/upload-artifact@v4
         with:
           name: SwiftEdit-${{ matrix.platform }}
@@ -304,11 +295,56 @@ jobs:
             .build/native-${{ matrix.platform }}/app/navigation-evidence/fixtures/samples.csv
           if-no-files-found: ignore
 
+  # The Mac tests (with run_tests) and packages what the build host built:
+  # Build-Native.py --test-package-only or --package-only over the unpacked
+  # tree at the fixed root. CC and CXX are /usr/bin/false: nothing is compiled
+  # here.
+  macos-package:
+    needs: [prepare, native]
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      SWIFTEDIT_RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      SWIFTEDIT_FIXED_ROOT: '1'
+      CC: /usr/bin/false
+      CXX: /usr/bin/false
+      OBJCXX: /usr/bin/false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-build
+          path: .ci
+      - name: Unpack the build host's tree at the fixed root
+        run: |
+          tar -xf .ci/macos-build.tar
+          mkdir -p /tmp/macos-nuc
+          ln -sfn "$PWD" /tmp/macos-nuc/src
+      - name: Test and package macOS
+        run: python3 -B tools/Build-Native.py --platform macos-arm64 ${{ inputs.run_tests && '--test-package-only' || '--package-only' }} --installers
+      - name: Upload platform dogfood download
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwiftEdit-macos-arm64
+          path: .build/native-macos-arm64/app/dist/*
+          if-no-files-found: error
+          compression-level: 0
+      - name: Preserve macOS test and package diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-evidence-macos-arm64
+          path: |
+            .build/native-macos-arm64/app/Testing/Temporary/
+            .build/native-macos-arm64/app/mac-package-*/startup.log
+            .build/native-macos-arm64/app/mac-package-*/idle-stack*.txt
+          if-no-files-found: ignore
+
   # The one check branch protection requires: it always reports, and passes
   # only when the preparation and every native build, test and package job did.
   summary:
     name: SwiftEdit checks
-    needs: [prepare, native]
+    needs: [prepare, native, macos-package]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -316,14 +352,16 @@ jobs:
         env:
           PREPARE_RESULT: ${{ needs.prepare.result }}
           NATIVE_RESULT: ${{ needs.native.result }}
+          MAC_RESULT: ${{ needs.macos-package.result }}
         run: |
-          echo "prepare: $PREPARE_RESULT; native: $NATIVE_RESULT"
+          echo "prepare: $PREPARE_RESULT; native: $NATIVE_RESULT; macos-package: $MAC_RESULT"
           test "$PREPARE_RESULT" = success
           test "$NATIVE_RESULT" = success
+          test "$MAC_RESULT" = success
 
   release:
     name: Publish validated cross-platform release
-    needs: [prepare, native]
+    needs: [prepare, native, macos-package]
     if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     concurrency:

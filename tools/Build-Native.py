@@ -117,7 +117,17 @@ def main() -> None:
     # turns the native window tests off and never packages.
     lockstep: bool = bool(os.environ.get('SWIFTEDIT_LOCKSTEP', ''))
     tree: str = ('app-lockstep' if lockstep else 'app') + ('-sanitize' if arguments.sanitize else '')
-    build: Path = Path('.build/native-' + arguments.platform + '/' + tree).resolve()
+    # macOS built on the Linux build host and packaged on a Mac (owner ruling,
+    # 2026-12-23): both work through the fixed root, the link to the workspace
+    # on both machines, so the tree's recorded paths hold on the Mac.
+    # GUI_FORMS_MACOS_TARGET (gui_forms' macos-cross action) marks the build
+    # host; SWIFTEDIT_FIXED_ROOT the Mac. The Mac only tests and packages.
+    cross: bool = bool(os.environ.get('GUI_FORMS_MACOS_TARGET')) and sys.platform.startswith('linux')
+    workspace: Path = (Path('/tmp/macos-nuc/src') if cross or os.environ.get('SWIFTEDIT_FIXED_ROOT')
+                       else Path('.').resolve())
+    if cross and not arguments.build_only:
+        parser.error('macOS on the build host is built only; the Mac tests and packages it')
+    build: Path = workspace / ('.build/native-' + arguments.platform + '/' + tree)
     sdk: Path = build.parent / ('sdk-lockstep' if lockstep else 'sdk')
     manifest: dict = json.loads((sdk / 'manifest.json').read_text(encoding='utf-8'))
     dependencies: dict = json.loads(Path('ci/dependencies.json').read_text())
@@ -141,10 +151,14 @@ def main() -> None:
                 or manifest['platform'] != arguments.platform):
             raise RuntimeError('Installed packages differ from the dependency lock')
         gui = sdk / 'gui-forms-sdk'
-        toolchain = gui_forms_toolchain()
+        # Only a configure reads the toolchain (the Mac that tests and packages
+        # has no GUI.Forms checkout).
+        toolchain = [] if (arguments.test_package_only or arguments.package_only) else gui_forms_toolchain()
+        if cross:
+            toolchain.append('-DGUI_FORMS_HOST_TOOLS_DIR=' + os.environ['GUI_FORMS_HOST_TOOLS_DIR'])
         os.environ['CCACHE_DIR'] = str(Path('.ccache').resolve())
         if arguments.platform == 'macos-arm64':
-            os.environ['GUI_FORMS_LLVM_RUNTIME'] = str(Path('.build/toolchain/llvm-23.1.7-macos14').resolve())
+            os.environ['GUI_FORMS_LLVM_RUNTIME'] = str(workspace / '.build/toolchain/llvm-23.1.7-macos14')
         # The SDK prefix carries the stx packages beside GUI.Forms.
         prefix = str(gui)
     lock: dict = {'provider_revision': manifest['provider_revision']}
@@ -156,7 +170,7 @@ def main() -> None:
     if arguments.sanitize:
         configuration = sanitizer_configuration(arguments.platform)
     if not (arguments.test_package_only or arguments.package_only):
-        run(['cmake', '-S', '.', '-B', str(build), '-G', 'Ninja'] + configuration + [
+        run(['cmake', '-S', str(workspace), '-B', str(build), '-G', 'Ninja'] + configuration + [
              '-DSWIFTEDIT_RELEASE_VERSION=' + project_version(),
              '-DCMAKE_PREFIX_PATH=' + prefix, '-DNOTEPAD_NATIVE_TESTS=' + ('ON' if native_tests else 'OFF'),
              *toolchain,

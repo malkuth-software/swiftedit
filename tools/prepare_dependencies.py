@@ -13,6 +13,14 @@ import tomllib
 from typing import BinaryIO
 
 ROOT: Path = Path(__file__).resolve().parents[1]
+# macOS on the Linux build host (GUI_FORMS_MACOS_TARGET, set by gui_forms'
+# macos-cross action; owner ruling, 2026-12-23): the SDK is built and installed
+# through the fixed root, the link to the workspace on both machines that the
+# action makes, so the paths its tree and prefix record hold on the Mac that
+# packages SwiftEdit.
+MACOS_CROSS: bool = bool(os.environ.get('GUI_FORMS_MACOS_TARGET')) and sys.platform.startswith('linux')
+if MACOS_CROSS:
+    ROOT = Path('/tmp/macos-nuc/src')
 
 
 def run(arguments: list[str]) -> None:
@@ -176,7 +184,9 @@ def main() -> None:
     if arguments.fetch_only:
         return
     jobs: str = str(arguments.jobs)
-    if arguments.platform == 'macos-arm64':
+    if arguments.platform == 'macos-arm64' and not MACOS_CROSS:
+        # The cross build's runtime is STXlib's declaration-built one, which
+        # the macos-cross action prepared at the same prefix.
         prepare_runtime(gui, jobs)
     build: Path = ROOT / ('.build/native-' + arguments.platform)
     sdk: Path = build / 'sdk'
